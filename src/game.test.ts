@@ -1,6 +1,7 @@
 // ゲーム/ の をこと の文が、読めて動くか。部屋は、書き換える前はクリアできず、書き換えたらクリアできるか。
 import { check, createGame, type GameState, parse, readSettings, step, tokenize } from "wokoto";
 import { expect, test } from "vitest";
+import { lineLimit, writtenLines } from "./regions";
 import { SETTINGS_TEXT, STAGES } from "./stages";
 
 const files = import.meta.glob<string>("../ゲーム/**/*.wokoto", { query: "?raw", import: "default", eager: true });
@@ -39,6 +40,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
   // 4歩で角に着いたら、上を向いてから3歩。
   "02_曲がり角.wokoto": { changes: [[steps(7), steps(4) + "人形 が 上 を 向く。\n" + steps(3)]] },
+  // 12歩を、繰り返しの2行で。
+  "03_長い廊下.wokoto": { changes: [[steps(3), "12回 繰り返す：\n\t人形 が 歩く。\n"]] },
 };
 
 const apply = (text: string, changes: [string, string][]) => changes.reduce((done, [before, after]) => done.replace(before, after), text);
@@ -214,6 +217,26 @@ test("部屋2：向いた方へ歩き、上を向くと背中の絵になる。�
   expect(game.variables.get("人形の向き")).toBe("上");
   expect(game.variables.get("人形の段")).toBe(5);
   expect(game.things.find((thing) => thing.kinds.includes("人形"))!.image).toBe("人形_後ろ.png");
-  const wrong = gameOf(stage.text.replace(steps(7), "人形 が 真ん中 を 向く。\n"));
-  expect(wrong.texts.map((text) => text.text)).toContain("人形が向けるのは、右・左・上・下 だけ");
+  // 向けない向きは、その手で止まり、わけが入る（からこと が、その行を下に出す）。
+  const wrong = gameOf(stage.text.replace(steps(7), "人形 が 歩く。\n人形 が 真ん中 を 向く。\n人形 が 歩く。\n"));
+  for (let i = 0; i < 600; i++) step(wrong, { keys: [] });
+  expect(wrong.variables.get("止まった")).toBe(true);
+  expect(wrong.variables.get("済んだ")).toBe(2);
+  expect(String(wrong.variables.get("止まったわけ"))).toContain("真ん中 は向けません");
+});
+
+test("壁にぶつかったら、止まったわけと、何手目かが入る", () => {
+  const game = gameOf(STAGES[0].text.replace(TWO_STEPS, steps(9)));
+  for (let i = 0; i < 1800; i++) step(game, { keys: [] });
+  expect(game.variables.get("止まったわけ")).toBe("壁にぶつかって止まりました。");
+  expect(game.variables.get("済んだ")).toBe(8);
+});
+
+test("書き込める行の数：部屋3 は 3 行まで。空の行・コメント・繰り返しの見出しの数え方", () => {
+  const room = STAGES[2].text;
+  expect(lineLimit(room)).toBe(3);
+  expect(lineLimit(STAGES[0].text)).toBeNull();
+  expect(writtenLines(room).count).toBe(3);
+  expect(writtenLines(room.replace(steps(3), steps(12))).count).toBe(12);
+  expect(writtenLines(room.replace(steps(3), "# メモ\n\n12回 繰り返す：\n\t人形 が 歩く。\n")).count).toBe(2);
 });

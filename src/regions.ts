@@ -99,7 +99,7 @@ export function findValues(text: string): { from: number; to: number }[] {
 // 文字の中（「クリア！」）やコメントは、名前ではないので書いてよい。
 // からこと では、米俵・手順・地図など、からくりの仕組みが使う名前も書けない（米俵を消したり、人形のマスを書き換えたりできてしまうため）。
 // 「人形」は書ける（「人形 が 歩く。」の主語）。人形の絵を直接動かしても、マスの位置（人形の列・人形の段）は変わらず、米俵も拾えない。
-export const FORBIDDEN_NAMES = ["クリア", "米俵", "手順", "地図", "済んだ", "止まった", "人形の列", "人形の段", "人形の向き", "人形を置く", "一歩進む"];
+export const FORBIDDEN_NAMES = ["クリア", "米俵", "手順", "地図", "済んだ", "止まった", "止まったわけ", "人形の列", "人形の段", "人形の向き", "人形を置く", "一歩進む", "向きの絵にする"];
 
 // 変えられるところに書いた、書けない名前を探す。tokens は をこと の部品（tokenize の結果）。
 export function forbiddenNames(text: string, tokens: { kind: string; text: string; start: number; end: number }[]): { name: string; start: number; end: number }[] {
@@ -107,4 +107,27 @@ export function forbiddenNames(text: string, tokens: { kind: string; text: strin
   return tokens
     .filter((token) => token.kind === "語" && FORBIDDEN_NAMES.includes(token.text) && insideRegion(regions, token.start, token.end))
     .map((token) => ({ name: token.text, start: token.start, end: token.end }));
+}
+
+// 書き込める行の数（縛り）。部屋の文の「# 書き込める行の数：3」の行で決める。なければ null（いくつでも）。
+export function lineLimit(text: string): number | null {
+  const found = /^#\s*書き込める行の数[：:]\s*(\d+)/m.exec(text);
+  return found ? Number(found[1]) : null;
+}
+
+// 変えられるところに書いた文の行の数（空の行とコメントの行は数えない。「3回 繰り返す：」も1行）。
+// at は、変えられるところの頭（間違いを出す場所）。
+export function writtenLines(text: string): { count: number; at: { start: number; end: number } | null } {
+  const regions = findRegions(text);
+  let count = 0;
+  let at: { start: number; end: number } | null = null;
+  for (const region of regions) {
+    at ??= { start: region.from, end: region.end };
+    for (const line of text.slice(region.from, region.end).split("\n")) {
+      if (line.trim() !== "" && !line.trim().startsWith("#")) {
+        count += 1;
+      }
+    }
+  }
+  return { count, at };
 }

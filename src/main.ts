@@ -21,7 +21,7 @@ import {
 import { CHAPTERS, type Chapter, chapterOfLink, renderChapter } from "./book";
 import { createCodeEditor } from "./editor";
 import { lineOf, problemsOf } from "./problems";
-import { forbiddenNames } from "./regions";
+import { forbiddenNames, lineLimit, writtenLines } from "./regions";
 import { handleSounds, imageOf, setVolume, stopAllSounds } from "./media";
 import { clearSave, emptySave, loadSave, rememberText, stageText, writeSave } from "./save";
 import { chosenStage, MENU_TEXT, openedPages, PAGE_SIZE, pageCount, playable, SETTINGS_TEXT, STAGES } from "./stages";
@@ -302,6 +302,30 @@ function clearProblems() {
   statusProblems.classList.remove("bad");
 }
 
+// 人形の言葉を呼んだ文の位置（手順の1手目、2手目…の順）と、止まったことをもう知らせたか。
+let stepCalls: { start: number; end: number }[] = [];
+let stopReported = false;
+
+// 人形が止まったら（壁にぶつかった、向けない向き）、どの文の手で止まったかを、ふつうの間違いと同じく下に出す。
+// 部屋の文は、止まったら名前「止まった」を 真 にし、「止まったわけ」に理由、「済んだ」に何手目かを入れる。
+function reportStop(state: GameState) {
+  if (stopReported || state.variables.get("止まった") !== true) {
+    return;
+  }
+  stopReported = true;
+  const step = Number(state.variables.get("済んだ"));
+  const reason = String(state.variables.get("止まったわけ") ?? "止まりました");
+  const at = stepCalls[step - 1];
+  const message = `${step}手目で、${reason}`;
+  showProblem(gameText, at ? new CheckError(message, at.start, at.end) : new Error(message));
+}
+
+// 「人形 が 上 を 向く。」から、動詞の名前「向く」を取り出す。
+function verbOfUsage(usage: string): string {
+  const words = usage.replace(/。$/, "").trim().split(/\s+/);
+  return words[words.length - 1];
+}
+
 // 文からゲームを作り直す。間違いがあれば、前のゲームを動かしたまま理由を出す。作れたら true。
 function build(text: string): boolean {
   try {
@@ -312,9 +336,20 @@ function build(text: string): boolean {
     if (forbidden.length > 0) {
       throw forbidden.length === 1 ? forbidden[0] : new CheckErrors(forbidden);
     }
-    const next = createGame(check(parse(tokens, text)));
+    // 書き込める行の数の縛り（部屋の文の「# 書き込める行の数：3」）。超えたら動かさない。
+    const limit = lineLimit(text);
+    const written = writtenLines(text);
+    if (limit !== null && written.count > limit && written.at) {
+      throw new CheckError(`人形に書き込めるのは ${limit} 行までです（今は ${written.count} 行）。同じ文が続くところを、まとめられないかな。`, written.at.start, written.at.end);
+    }
+    // 人形の言葉（歩く・向く など）を呼んだ文を、呼んだ順に覚える。手順の何手目が、どの文から来たかを探すため。
+    const dollVerbs = new Set(wordsOf(text, 0).map((word) => verbOfUsage(word.usage)));
+    const calls: { start: number; end: number }[] = [];
+    const next = createGame(check(parse(tokens, text)), { onCall: (verb, at) => dollVerbs.has(verb) && calls.push(at) });
     game = next;
     gameText = text;
+    stepCalls = calls;
+    stopReported = false;
     isCleared = false;
     cleared.hidden = true;
     clearProblems();
@@ -829,7 +864,10 @@ function frame(now: number) {
         if (mode !== "メニュー") {
           break;
         }
-      } else if (!isCleared && game.variables.get("クリア") === true) {
+      } else if (!isCleared) {
+        reportStop(game);
+      }
+      if (mode !== "メニュー" && !isCleared && game.variables.get("クリア") === true) {
         // 名前「クリア」が 真 になったら、クリア。
         isCleared = true;
         clearedStages.add(stageIndex);
