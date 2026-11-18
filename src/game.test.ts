@@ -1,0 +1,195 @@
+// ゲーム/ の をこと の文が、読めて動くか。部屋は、書き換える前はクリアできず、書き換えたらクリアできるか。
+import { check, createGame, type GameState, parse, readSettings, step, tokenize } from "wokoto";
+import { expect, test } from "vitest";
+import { SETTINGS_TEXT, STAGES } from "./stages";
+
+const files = import.meta.glob<string>("../ゲーム/**/*.wokoto", { query: "?raw", import: "default", eager: true });
+const menu = files["../ゲーム/画面/メニュー.wokoto"];
+
+function gameOf(source: string): GameState {
+  return createGame(check(parse(tokenize(source), source)));
+}
+
+// 設定の文はゲームではないので、下で別に確かめる。
+for (const [path, source] of Object.entries(files).filter(([path]) => !path.endsWith("/設定.wokoto"))) {
+  test(`読めて動く：${path.replace("../ゲーム/", "")}`, () => {
+    const game = gameOf(source);
+    for (let i = 0; i < 120; i++) {
+      step(game, { keys: i % 30 === 0 ? ["スペース"] : [] });
+    }
+  });
+}
+
+// 人形は書き込んだ文のとおりにだけ動くので、キーは押さない。frames コマ（はじめは 30 秒ぶん）動かして、クリアしたかを返す。
+function cleared(source: string, frames = 1800): boolean {
+  const game = gameOf(source);
+  for (let i = 0; i < frames; i++) {
+    step(game, { keys: [] });
+    if (game.variables.get("クリア") === true) return true;
+  }
+  return false;
+}
+
+// 部屋1 のはじめの書き込み（歩く を2回）と、歩く を n 回にしたもの。
+const TWO_STEPS = "歩く。\n歩く。\n";
+const steps = (n: number) => "歩く。\n".repeat(n);
+
+// 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
+const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
+  "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
+};
+
+const apply = (text: string, changes: [string, string][]) => changes.reduce((done, [before, after]) => done.replace(before, after), text);
+
+for (const stage of STAGES) {
+  test(`書き換えたらクリアできる：${stage.file}`, () => {
+    const answer = answers[stage.file];
+    expect(answer, "答えの一例を answers に書く").toBeDefined();
+    for (const [before] of answer.changes) {
+      expect(stage.text).toContain(before);
+    }
+    expect(cleared(stage.text), "書き換える前").toBe(false);
+    expect(cleared(apply(stage.text, answer.changes)), "全部書き換えた").toBe(true);
+    if (answer.changes.length >= 2) {
+      answer.changes.forEach((_, skip) => {
+        const partial = answer.changes.filter((__, i) => i !== skip);
+        expect(cleared(apply(stage.text, partial)), `${skip + 1}つ目を書き換えないと`).toBe(false);
+      });
+    }
+  }, answers[stage.file]?.timeout ?? 20000);
+}
+
+test("部屋1：歩きすぎると壁にぶつかって止まり、そこから先の手順は動かない", () => {
+  const stage = STAGES[0];
+  const game = gameOf(stage.text.replace(TWO_STEPS, steps(12)));
+  for (let i = 0; i < 1800; i++) step(game, { keys: [] });
+  expect(game.variables.get("止まった")).toBe(true);
+  // 人形は、壁の手前（9列目）で止まる。12手のうち、8手目（壁にぶつかった手）までで止まる。
+  expect(game.variables.get("人形の列")).toBe(9);
+  expect(game.variables.get("済んだ")).toBe(8);
+});
+
+test("メニュー：はじめるを押すと「遊ぶ」が 0（つづき）に、ステージの札を押すとその番号になる", () => {
+  const game = gameOf(menu);
+  game.variables.set("ステージ名", ["ジャンプ", "向き", "速さ"]);
+  game.variables.set("クリアした", [true, false, false]);
+  game.variables.set("遊べる", [true, true, false]);
+  step(game, { keys: [] });
+  // 画面の幅 800 なので真ん中は 400。はじめボタン は 横 250 縦 160（下から）、幅 300 高さ 60。クリックの位置は上から数える。
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 160 - 30 }] });
+  expect(game.variables.get("遊ぶ")).toBe(0);
+  game.variables.set("遊ぶ", null);
+  // えらぶボタン（縦 110、高さ 40）を押して、ステージ選択へ。
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  step(game, { keys: [] });
+  // 札は 横 (400 - 256 + 列 * 108) 縦 294、大きさ 80。クリアした1枚目にだけ、右上の角に肉球が付く。2枚目を押す。
+  const cards = game.things.filter((thing) => thing.kinds.includes("札"));
+  expect(cards).toHaveLength(3);
+  const paws = game.things.filter((thing) => thing.kinds.includes("肉球"));
+  expect(paws).toHaveLength(1);
+  expect(paws[0].x).toBe(cards[0].x + 60);
+  step(game, { keys: [], clicks: [{ x: 144 + 108 + 40, y: 450 - 294 - 40 }] });
+  expect(game.variables.get("遊ぶ")).toBe(2);
+});
+
+test("設定の文が読める。はじめの音楽と効果音の音量は小さい", () => {
+  const settings = readSettings(SETTINGS_TEXT);
+  expect(settings.theme).toBe("夜");
+  expect(settings.musicVolume).toBe(3);
+  expect(settings.soundVolume).toBe(3);
+});
+
+test("メニュー：字の部品（副題・札の名前）が真ん中にそろう", () => {
+  const game = gameOf(menu);
+  game.variables.set("ステージ名", ["ジャンプ", "向き", "速さ"]);
+  game.variables.set("クリアした", [false, false, false]);
+  game.variables.set("遊べる", [true, false, false]);
+  step(game, { keys: [] });
+  const center = (thing: { x: number; width: number }) => thing.x + thing.width / 2;
+  const subtitle = game.things.find((thing) => thing.kinds.includes("副題"))!;
+  expect(Math.abs(center(subtitle) - 400)).toBeLessThan(1);
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  step(game, { keys: [] });
+  const cards = game.things.filter((thing) => thing.kinds.includes("札"));
+  const names = game.things.filter((thing) => thing.kinds.includes("札名"));
+  names.forEach((name, i) => expect(Math.abs(center(name) - center(cards[i]))).toBeLessThan(1));
+});
+
+test("メニュー：右下に音楽のクレジットが出る", () => {
+  const game = gameOf(menu);
+  step(game, { keys: [] });
+  const credit = game.things.find((thing) => thing.kinds.includes("クレジット"))!;
+  expect(credit.label).toContain("音楽：もみじばミュージック");
+  expect(credit.label).toContain("音楽：魔王魂");
+  expect(credit.x + credit.width).toBeLessThanOrEqual(800);
+});
+
+test("メニュー：まだ遊べない札には南京錠が出て、押しても -1（何もしない）", () => {
+  const game = gameOf(menu);
+  game.variables.set("ステージ名", ["ジャンプ", "向き", "速さ"]);
+  game.variables.set("クリアした", [true, false, false]);
+  game.variables.set("遊べる", [true, true, false]);
+  step(game, { keys: [] });
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  step(game, { keys: [] });
+  expect(game.things.filter((thing) => thing.kinds.includes("錠"))).toHaveLength(1);
+  // 3枚目（横 144 + 216）を押す。
+  step(game, { keys: [], clicks: [{ x: 144 + 216 + 40, y: 450 - 294 - 40 }] });
+  expect(game.variables.get("遊ぶ")).toBe(-1);
+});
+
+test("メニュー：ひらけたページがあると ▶ が出て、押すと次の10枚になる", () => {
+  const game = gameOf(menu);
+  const names = Array.from({ length: 20 }, (_, i) => `ステージ${i + 1}`);
+  game.variables.set("ステージ名", names);
+  game.variables.set("クリアした", names.map((_, i) => i < 10));
+  game.variables.set("遊べる", names.map((_, i) => i <= 10));
+  game.variables.set("ページ数", 2);
+  game.variables.set("ひらけたページ", 2);
+  step(game, { keys: [] });
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  step(game, { keys: [] });
+  const labels = () => game.things.filter((thing) => thing.kinds.includes("札番号")).map((thing) => thing.label);
+  expect(labels()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  const next = game.things.find((thing) => thing.kinds.includes("次へボタン"))!;
+  expect(next.x).toBeGreaterThan(0);
+  step(game, { keys: [], clicks: [{ x: next.x + 10, y: next.y + 10 }] });
+  step(game, { keys: [] });
+  expect(labels()).toEqual(["11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]);
+  expect(game.variables.get("ページ")).toBe(2);
+  // ◀ を押すと、前の10枚に戻る（前へボタン が 次へボタン の仲間だったころは、両方が動いて戻れなかった）。
+  const back = game.things.find((thing) => thing.kinds.includes("前へボタン"))!;
+  expect(back.x).toBeGreaterThan(0);
+  expect(back.x).toBeLessThan(800);
+  step(game, { keys: [], clicks: [{ x: back.x + 10, y: back.y + 10 }] });
+  step(game, { keys: [] });
+  expect(labels()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  expect(game.variables.get("ページ")).toBe(1);
+});
+
+test("メニュー：タイトルとステージ選択を行き来しても、飾りや矢印が消えない", () => {
+  const game = gameOf(menu);
+  const names = Array.from({ length: 20 }, (_, i) => `ステージ${i + 1}`);
+  game.variables.set("ステージ名", names);
+  game.variables.set("クリアした", names.map(() => false));
+  game.variables.set("遊べる", names.map((_, i) => i === 0));
+  game.variables.set("ページ数", 2);
+  game.variables.set("ひらけたページ", 1);
+  // その種類だけを数える（仲間は数えない）。
+  const count = (kind: string) => game.things.filter((thing) => thing.kinds[0] === kind).length;
+  step(game, { keys: [] });
+  // ステージ選択へ（えらぶボタン）。
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  for (let i = 0; i < 5; i++) step(game, { keys: [] });
+  expect(count("次へボタン")).toBe(1);
+  expect(count("前へボタン")).toBe(1);
+  // ステージ選択では、飾りは画面の外。
+  const doll = game.things.find((thing) => thing.kinds.includes("人形"))!;
+  expect(doll.x).toBeGreaterThan(800);
+  // もどる（横 300 縦 110、高さ 40）で、タイトルへ。
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  for (let i = 0; i < 5; i++) step(game, { keys: [] });
+  expect(count("人形")).toBe(1);
+  expect(count("米俵")).toBe(1);
+  expect(game.things.find((thing) => thing.kinds.includes("人形"))!.x).toBeLessThan(800);
+});

@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>からこと</title>
+    <style>
+      /* 色は、つなぎのテーマと同じ変数（--ui-〜、--editor-〜、--role-〜）。main.ts が、設定の文から書き込む。 */
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--ui-ground);
+        color: var(--ui-text);
+        font-family: "BIZ UDPGothic", "Yu Gothic UI", "Hiragino Sans", sans-serif;
+        font-size: 14px;
+        overflow: hidden;
+      }
+      #app {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+
+      /* ---- 上：ゲーム。窓の幅いっぱい。高さは窓の高さの 55%（main.ts が、見える横幅を合わせる） ---- */
+      #stage {
+        position: relative;
+        flex: 0 0 auto;
+        display: flex;
+        justify-content: center;
+        background: #000;
+      }
+      /* 窓が縦長ぎみでも、ゲームの横幅が 800 より狭くならないよう、高さを「窓の幅 × 450 / 800」までにする（狭いと、札やボタンが左右で切れる）。 */
+      #game {
+        display: block;
+        image-rendering: pixelated;
+        height: 55vh;
+        max-height: calc(100vw * 450 / 800);
+      }
+      /* メニュー（タイトルとステージ選択）のときは、ゲームを窓いっぱいにして、エディタを隠す。高さが余ったら、上下の真ん中に置く。 */
+      body.menu #stage {
+        height: 100vh;
+        align-items: center;
+      }
+      body.menu #game {
+        height: 100vh;
+      }
+      body.menu #editor-pane {
+        display: none;
+      }
+      #game:focus {
+        outline: none;
+      }
+      #start {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.5);
+        color: #fff;
+        font-size: 26px;
+        border: none;
+        cursor: pointer;
+      }
+      #start[hidden],
+      #cleared[hidden],
+      #problems[hidden] {
+        display: none;
+      }
+      #cleared {
+        position: absolute;
+        left: 50%;
+        bottom: 10%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 10px 14px 10px 20px;
+        border-radius: 10px;
+        background: var(--ui-raised);
+        border: 1px solid var(--ui-highlight);
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+        font-size: 20px;
+        font-weight: bold;
+        color: var(--ui-highlight);
+      }
+
+      /* ---- 下：エディタ ---- */
+      #editor-pane {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--ui-panel);
+        border-top: 1px solid var(--ui-border);
+      }
+      /* タブの並び。今のステージのファイルが1つ。右に操作のボタン。 */
+      #tabs {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: stretch;
+        height: 36px;
+        background: var(--ui-panel-2);
+        border-bottom: 1px solid var(--ui-border);
+      }
+      .tab {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 16px;
+        background: var(--editor-background);
+        border-top: 2px solid var(--ui-highlight);
+        border-right: 1px solid var(--ui-border);
+        color: var(--ui-text);
+      }
+      .tab .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--ui-highlight);
+        visibility: hidden;
+      }
+      .tab.changed .dot {
+        visibility: visible;
+      }
+      #tabs .spacer {
+        flex: 1;
+      }
+      .tool {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 14px;
+        background: none;
+        border: none;
+        border-left: 1px solid var(--ui-border);
+        color: var(--ui-text-muted);
+        cursor: pointer;
+      }
+      .tool:hover {
+        background: var(--ui-hover);
+        color: var(--ui-text);
+      }
+      .tool:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #code {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+      }
+      /* ヒント（押すたびに1つずつ増える）。 */
+      #hint-panel {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 8px 12px 8px 16px;
+        background: color-mix(in srgb, var(--ui-highlight) 14%, var(--ui-panel));
+        border-bottom: 1px solid var(--ui-border);
+      }
+      #hint-panel[hidden],
+      .tool[hidden] {
+        display: none;
+      }
+      #hint-list {
+        flex: 1;
+        margin: 0;
+        padding-left: 1.6em;
+        line-height: 1.7;
+      }
+      #hint-list li::marker {
+        content: "💡 ";
+      }
+      .hint-buttons {
+        display: flex;
+        gap: 4px;
+      }
+      .hint-buttons .tool {
+        border: 1px solid var(--ui-border);
+        border-radius: 6px;
+        padding: 4px 10px;
+      }
+      /* 問題の一覧（間違いがあるときだけ）。 */
+      #problems {
+        flex: 0 0 auto;
+        max-height: 30%;
+        overflow: auto;
+        margin: 0;
+        padding: 6px 0;
+        list-style: none;
+        background: var(--ui-panel-2);
+        border-top: 1px solid var(--ui-border);
+      }
+      #problems li {
+        padding: 3px 16px;
+        color: var(--ui-text);
+        cursor: pointer;
+      }
+      #problems li:hover {
+        background: var(--ui-hover);
+      }
+      #problems li::before {
+        content: "✖";
+        color: var(--ui-error);
+        margin-right: 8px;
+      }
+      #problems .line {
+        color: var(--ui-text-faint);
+        margin-left: 8px;
+      }
+      /* 下の帯。 */
+      #status {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        height: 24px;
+        padding: 0 12px;
+        background: var(--ui-accent);
+        color: #fff;
+        font-size: 12.5px;
+      }
+      /* 設定の画面（窓の上に重ねる）。 */
+      #settings {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.55);
+        z-index: 10;
+      }
+      #settings[hidden] {
+        display: none;
+      }
+      #settings .dialog {
+        display: flex;
+        flex-direction: column;
+        width: min(720px, 92vw);
+        height: min(520px, 86vh);
+        background: var(--ui-panel);
+        border: 1px solid var(--ui-border-strong);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+      }
+      #settings header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 8px 0 18px;
+        background: var(--ui-panel-2);
+        border-bottom: 1px solid var(--ui-border);
+        font-weight: bold;
+        font-size: 16px;
+      }
+      #settings header .spacer {
+        flex: 1;
+      }
+      /* あそびかた（チュートリアル）。はじめてステージを開いたときと、「？ あそびかた」で出す。 */
+      #tutorial {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.6);
+      }
+      #tutorial[hidden],
+      #tutorial .page[hidden] {
+        display: none;
+      }
+      .tutorial-card {
+        display: flex;
+        flex-direction: column;
+        width: min(640px, 92vw);
+        min-height: 360px;
+        padding: 22px 26px 14px;
+        background: var(--ui-panel);
+        border: 1px solid var(--ui-border-strong);
+        border-radius: 14px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+        font-size: 16px;
+        line-height: 1.8;
+      }
+      .tutorial-card h2 {
+        margin: 0 0 10px;
+        font-size: 22px;
+        color: var(--ui-highlight);
+      }
+      .tutorial-card .page {
+        flex: 1;
+      }
+      .tutorial-card ul {
+        margin: 0;
+        padding-left: 1.2em;
+      }
+      .tutorial-card kbd {
+        padding: 0 6px;
+        border: 1px solid var(--ui-border-strong);
+        border-bottom-width: 3px;
+        border-radius: 5px;
+        background: var(--ui-raised);
+        font-family: inherit;
+        font-size: 0.9em;
+      }
+      .tutorial-card .pen {
+        color: var(--ui-highlight);
+        font-weight: bold;
+      }
+      .tutorial-card .lock {
+        padding: 0 8px;
+        border-radius: 999px;
+        background: var(--ui-hover);
+        border: 1px solid var(--ui-border);
+        font-size: 0.9em;
+      }
+      .tutorial-card .example {
+        margin: 0 0 10px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: var(--editor-background);
+        font-family: "BIZ UDGothic", "MS Gothic", monospace;
+        font-size: 18px;
+      }
+      .r-object {
+        color: var(--role-object);
+      }
+      .r-amount {
+        color: var(--role-amount);
+      }
+      .r-action {
+        color: var(--role-action);
+      }
+      .tutorial-card .more {
+        margin: 10px 0 0;
+        color: var(--ui-text-muted);
+      }
+      .tutorial-card a {
+        color: var(--ui-highlight);
+        font-weight: bold;
+      }
+      .tutorial-card footer {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 14px;
+        color: var(--ui-text-muted);
+      }
+      .tutorial-card footer .spacer {
+        flex: 1;
+      }
+      .tutorial-card footer .tool {
+        border: 1px solid var(--ui-border-strong);
+        border-radius: 8px;
+        padding: 6px 14px;
+      }
+      #save-note {
+        color: var(--ui-text-muted);
+        font-weight: normal;
+        font-size: 13px;
+        margin-right: 6px;
+      }
+      #settings-code {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+      }
+      #settings-problems {
+        margin: 0;
+        padding: 6px 18px;
+        list-style: none;
+        color: var(--ui-error);
+        background: var(--ui-panel-2);
+        border-top: 1px solid var(--ui-border);
+      }
+      #settings-problems[hidden] {
+        display: none;
+      }
+      #status .spacer {
+        flex: 1;
+      }
+      #status-problems.bad {
+        color: #ffd2d2;
+      }
+    </style>
+  </head>
+  <body class="menu">
+    <div id="app">
+      <div id="stage">
+        <canvas id="game" width="800" height="450" tabindex="0"></canvas>
+        <button id="start" type="button">クリックで はじめる</button>
+        <div id="cleared" hidden>
+          <span>🐾 クリア！</span>
+          <button id="next" class="tool" type="button">つぎの部屋へ ▶</button>
+        </div>
+      </div>
+      <div id="editor-pane">
+        <div id="tabs">
+          <div class="tab" id="tab"><span id="file-name"></span><span class="dot" title="書き換えている"></span></div>
+          <div class="spacer"></div>
+          <button id="open-tutorial" class="tool" type="button" title="遊び方と、文の決まりを見る">？ あそびかた</button>
+          <button id="hint" class="tool" type="button" title="押すたびに、ヒントが1つずつ増える">💡 ヒント</button>
+          <button id="open-settings" class="tool" type="button" title="音の大きさやテーマを変える">⚙ せってい</button>
+          <button id="menu" class="tool" type="button" title="タイトルと部屋選びに戻る">≡ メニュー</button>
+          <button id="reset" class="tool" type="button" title="この部屋の文を、はじめの形に戻す">↺ もとに戻す</button>
+        </div>
+        <div id="hint-panel" hidden>
+          <ol id="hint-list"></ol>
+          <div class="hint-buttons">
+            <button id="hint-more" class="tool" type="button">つぎのヒント</button>
+            <button id="hint-close" class="tool" type="button">とじる</button>
+          </div>
+        </div>
+        <div id="code"></div>
+        <ul id="problems" hidden></ul>
+        <div id="status">
+          <span id="status-problems">✔ 問題なし</span>
+          <span id="status-stage"></span>
+          <span>✏ オレンジの線の行を書き換えられる</span>
+          <span>Esc でゲームにもどる</span>
+          <span class="spacer"></span>
+          <span>をこと</span>
+        </div>
+      </div>
+    </div>
+    <div id="tutorial" hidden>
+      <div class="tutorial-card">
+        <section class="page">
+          <h2>⚙ からこと へ ようこそ</h2>
+          <p>江戸の町の米蔵。重い米俵を、<b>からくり人形</b>に運ばせるゲームです。</p>
+          <p>人形は、キーでは動きません。画面の下にある文の<b>とおりにだけ</b>動きます。文は「<b>をこと</b>」という<b>日本語で書くプログラミング言語</b>で書かれています。</p>
+          <p>人形に文を書き込んで、部屋の米俵を全部拾おう！</p>
+        </section>
+        <section class="page">
+          <h2>🎮 動き方</h2>
+          <ul>
+            <li>人形は、書き込んだ文を<b>上から順に、1マスずつ</b>動かします。</li>
+            <li>画面の左上の「手順」で、今が何手目かがわかります。</li>
+            <li>壁にぶつかると、そこで止まります。</li>
+            <li>下の文をクリック：文を書き直せる</li>
+          </ul>
+          <p>文を書き直して手を止めると、少したってから、人形がはじめの場所から動き直します。</p>
+        </section>
+        <section class="page">
+          <h2>✏ 書き直せる行</h2>
+          <ul>
+            <li>左に <span class="pen">✏</span> マークがあって、<span class="pen">オレンジ色の線</span>がついた行だけ、書き直せます。</li>
+            <li>それ以外の行は、読めますが、書き直せません。</li>
+            <li>「<span class="lock">🔒 12行</span>」のような札は、行をまとめてたたんだものです。クリックすると開きます。</li>
+            <li>答えは1つではありません。米俵を全部拾えれば、どんな書き方でもOKです。</li>
+          </ul>
+        </section>
+        <section class="page">
+          <h2>📝 文の書き方</h2>
+          <pre class="example"><span class="r-action">歩く</span>。</pre>
+          <p>これは「人形が、前へ1マス歩く」という意味です。</p>
+          <ul>
+            <li>言葉と言葉の間には、<b>スペース（空白）</b>を入れます。</li>
+            <li>文の最後には「<b>。</b>」をつけます。</li>
+            <li>まずは<b>行を増やしてみる</b>のがおすすめです。「歩く。」を2行にすると、2マス歩きます。</li>
+          </ul>
+        </section>
+        <section class="page">
+          <h2>💡 こまったときは</h2>
+          <ul>
+            <li>「<b>💡 ヒント</b>」ボタン：押すたびに、ヒントが1つずつ出ます。3つ目は答えの例です。</li>
+            <li>書きまちがえると、下に<b>赤い文字</b>で、どこがおかしいかが出ます。そのあいだも、ゲームは前のまま動きます。赤い文字をクリックすると、まちがえた行に移動します。</li>
+            <li>「<b>↺ もとに戻す</b>」ボタン：書き直した文を、すべて元にもどします。</li>
+            <li>この説明は、上の「<b>？ あそびかた</b>」ボタンで、いつでも見られます。</li>
+          </ul>
+        </section>
+        <footer>
+          <span id="tutorial-page"></span>
+          <span class="spacer"></span>
+          <button id="tutorial-back" class="tool" type="button">◀ もどる</button>
+          <button id="tutorial-next" class="tool" type="button">つぎへ ▶</button>
+        </footer>
+      </div>
+    </div>
+    <div id="settings" hidden>
+      <div class="dialog">
+        <header>
+          <span>⚙ せってい</span>
+          <span class="spacer"></span>
+          <span id="save-note"></span>
+          <button id="save-now" class="tool" type="button" title="今の進みと、書き換えた文と、設定を残す（ふだんも自動で残している）">💾 セーブ</button>
+          <button id="unlock-all" class="tool" type="button" title="前の部屋をクリアしていなくても、どの部屋でも遊べるようにする">🔓 全部ひらく</button>
+          <button id="erase-save" class="tool" type="button" title="残した進み・書き換えた文・設定を、全部消してはじめに戻す">セーブを消す</button>
+          <button id="close-settings" class="tool" type="button">◀ もどる</button>
+        </header>
+        <div id="settings-code"></div>
+        <ul id="settings-problems" hidden></ul>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
