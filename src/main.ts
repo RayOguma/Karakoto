@@ -316,8 +316,10 @@ function reportStop(state: GameState) {
   stopReported = true;
   const step = Number(state.variables.get("済んだ"));
   const reason = String(state.variables.get("止まったわけ") ?? "止まりました");
-  const at = stepCalls[step - 1];
-  const message = `${step}手目で、${reason}`;
+  // 仕分けの部屋は、どの手の文で止まったかを「止まった手」に入れる（0 なら、どの文でもない。わけに何本目かが書いてある）。
+  const sorting = state.variables.has("止まった手");
+  const at = stepCalls[(sorting ? Number(state.variables.get("止まった手")) : step) - 1];
+  const message = sorting ? reason : `${step}手目で、${reason}`;
   showProblem(gameText, at ? new CheckError(message, at.start, at.end) : new Error(message));
 }
 

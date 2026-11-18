@@ -40,11 +40,17 @@ const steps = (n: number) => "人形 が 歩く。\n".repeat(n);
 const ROOM2_START = steps(4) + "人形 が 下 を 向く。\n" + steps(3);
 const ROOM3_START = "2回 繰り返す：\n\t人形 が 歩く。\n";
 
+// 部屋4（仕分け）：はじめはどれも左へ運ぶ。答えは、赤なら左・そうでなければ右。
+const ROOM4_START = "\t人形 が 左 に 運ぶ。\n";
+const ROOM4_ANSWER = "\t反物の色 = 「赤」 なら、人形 が 左 に 運ぶ。\n\tそうでなければ、人形 が 右 に 運ぶ。\n";
+
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
   // 4歩で角に着いたら、上を向いてから3歩。
   "02_曲がり角.wokoto": { changes: [["人形 が 下 を 向く。", "人形 が 上 を 向く。"]] },
+  // 赤なら左、そうでなければ右。
+  "04_色の仕分け.wokoto": { changes: [[ROOM4_START, ROOM4_ANSWER]] },
   // 繰り返しの回数を 12 に。
   "03_長い廊下.wokoto": { changes: [[ROOM3_START, ROOM3_START.replace("2回", "12回")]] },
 };
@@ -263,4 +269,49 @@ test("お手本：動かしている手の文が、お手本の書き込みの�
   createGame(check(parse(tokenize(lesson.text), lesson.text)), { onCall: (verb, at) => dollVerbsOf(lesson.text).has(verb) && lines.push(codeLineOf(lesson, at.start)) });
   expect(lines).toEqual([1, 1, 1, 1]);
   expect(lesson.code.split("\n")[1]).toBe("\t人形 が 歩く。");
+});
+
+// 部屋4 を、書き込みを入れ替えて最後まで動かす（20 秒ぶん）。
+function sortRun(program: string) {
+  const room = STAGES.find((stage) => stage.file === "04_色の仕分け.wokoto")!;
+  const game = gameOf(room.text.replace(ROOM4_START, program));
+  for (let i = 0; i < 1200 && game.variables.get("止まった") !== true && game.variables.get("クリア") !== true; i++) {
+    step(game, { keys: [] });
+  }
+  return game;
+}
+
+test("部屋4：反物は毎回でたらめな色で7本。赤も藍も、必ず1本は入る", () => {
+  for (let i = 0; i < 30; i++) {
+    const colors = gameOf(STAGES[3].text).variables.get("並んだ反物") as string[];
+    expect(colors.length).toBe(7);
+    expect(colors).toContain("赤");
+    expect(colors).toContain("藍");
+  }
+});
+
+test("部屋4：箱をまちがえたら、その手の文で止まる。運ばない・2回運ぶ・左右でない も教える", () => {
+  const wrong = sortRun(ROOM4_START);
+  expect(wrong.variables.get("止まった")).toBe(true);
+  expect(String(wrong.variables.get("止まったわけ"))).toMatch(/本目の反物は藍なのに、左の赤の箱に入れようとしました。/);
+  expect(Number(wrong.variables.get("止まった手"))).toBeGreaterThan(0);
+
+  // 赤のときだけ運ぶ：藍の反物を飛ばしたところで止まる（どの文でもないので、止まった手は 0）。
+  const skipped = sortRun("\t反物の色 = 「赤」 なら、人形 が 左 に 運ぶ。\n");
+  expect(String(skipped.variables.get("止まったわけ"))).toMatch(/本目の反物を、どの箱にも運んでいません。/);
+  expect(skipped.variables.get("止まった手")).toBe(0);
+
+  const twice = sortRun("\t人形 が 左 に 運ぶ。\n\t人形 が 右 に 運ぶ。\n");
+  expect(String(twice.variables.get("止まったわけ"))).toMatch(/1本を2回運ぼうとしました|なのに/);
+
+  const up = sortRun("\t人形 が 上 に 運ぶ。\n");
+  expect(String(up.variables.get("止まったわけ"))).toContain("上 には箱がありません");
+  expect(up.variables.get("止まった手")).toBe(1);
+});
+
+test("部屋4：「なら」を2つ並べても、色の名前を逆から書いても、クリアできる", () => {
+  for (let i = 0; i < 5; i++) {
+    expect(sortRun("\t反物の色 = 「赤」 なら、人形 が 左 に 運ぶ。\n\t反物の色 = 「藍」 なら、人形 が 右 に 運ぶ。\n").variables.get("クリア")).toBe(true);
+    expect(sortRun("\t反物の色 != 「藍」 なら、人形 が 左 に 運ぶ。\n\tそうでなければ、人形 が 右 に 運ぶ。\n").variables.get("クリア")).toBe(true);
+  }
 });

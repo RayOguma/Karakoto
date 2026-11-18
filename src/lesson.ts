@@ -147,7 +147,11 @@ export function createLessonPlayer(options: {
         stored = 0;
       }
       const v = demo.game.variables;
-      const finished = v.get("止まった") === true || Number(v.get("済んだ")) >= ((v.get("手順") as unknown[]) ?? []).length;
+      // 仕分けの部屋は、最後の手を始めたあとも、箱まで運び終わるまで動くので、クリアで終わりにする。
+      const finished =
+        v.get("止まった") === true ||
+        v.get("クリア") === true ||
+        (!v.has("止まった手") && Number(v.get("済んだ")) >= ((v.get("手順") as unknown[]) ?? []).length);
       if (finished && demo.doneAt === null) {
         demo.doneAt = now;
       }
