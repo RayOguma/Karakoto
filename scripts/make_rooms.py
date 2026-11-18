@@ -550,15 +550,20 @@ GEAR_TURN = """
 """
 
 
-def with_gears(top: str, bottom: str) -> tuple[str, str]:
+def with_gears(top: str, bottom: str, bales: bool) -> tuple[str, str]:
     top = swap(top, "人形 という 四角 を 作る。\n", GEAR_OBJECTS + "ぜんまいの数 を 0 に する。\n人形 という 四角 を 作る。\n")
     top = swap(top, A_PLACE, A_PLACE + GEAR_PLACE)
     top = swap(top, "# 床・壁・米俵・人形\n", "# 床・壁・米俵・ぜんまい・人形\n")
     bottom = swap(bottom, "\n0.5秒 ごと に：", GEAR_TURN + "\n0.5秒 ごと に：")
     bottom = swap(bottom, "\t\t一手 = 「歩く」 なら、一歩進む。\n", "\t\t一手 = 「歩く」 なら、一歩進む。\n\t\t一手 = 「巻く」 なら、ぜんまいを巻く。\n")
     bottom = swap(bottom, "一手 != 「歩く」 かつ 一手 != 「右」", "一手 != 「歩く」 かつ 一手 != 「巻く」 かつ 一手 != 「右」")
-    bottom = swap(bottom, "# クリア：米俵を全部拾ったら\n", "# クリア：米俵を全部拾って、ぜんまいを全部巻いたら\n")
-    bottom = swap(bottom, "米俵 の 個数 = 0 なら、", "米俵 の 個数 = 0 かつ 巻いた数 = ぜんまいの数 なら、")
+    # クリアの条件は、その部屋にあるものだけで書く（米俵のない部屋に「米俵 の 個数 = 0」は書かない）。
+    if bales:
+        bottom = swap(bottom, "# クリア：米俵を全部拾ったら\n", "# クリア：米俵を全部拾って、ぜんまいを全部巻いたら\n")
+        bottom = swap(bottom, "米俵 の 個数 = 0 なら、", "米俵 の 個数 = 0 かつ 巻いた数 = ぜんまいの数 なら、")
+    else:
+        bottom = swap(bottom, "# クリア：米俵を全部拾ったら\n", "# クリア：ぜんまいを全部巻いたら\n")
+        bottom = swap(bottom, "米俵 の 個数 = 0 なら、", "巻いた数 = ぜんまいの数 なら、")
     return top, bottom
 
 
@@ -586,7 +591,7 @@ def body(rows: list[str], words: list[str], program: str, kind: str = "動かす
         )
     top, bottom, legend = MACHINE_TOP, MACHINE_BOTTOM, "俵 は米俵"
     if any(mark in row for row in rows for mark in "一二三"):
-        top, bottom = with_gears(top, bottom)
+        top, bottom = with_gears(top, bottom, any("俵" in row for row in rows))
         legend += "、一・二・三 はぜんまい"
     return (
         f"# ---- 部屋の地図（# は壁、. は床、人 は人形のはじめの場所、{legend}） ----\n"
