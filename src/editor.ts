@@ -312,6 +312,8 @@ export function createCodeEditor(parent: HTMLElement, onChange: () => void, mode
     indentUnit.of("\t"),
     EditorState.tabSize.of(4),
     tabWidth,
+    // 長い行（部屋の説明やヒントのコメント）は、横にはみ出さずに折り返す。
+    EditorView.lineWrapping,
     keymap.of([...defaultKeymap, ...historyKeymap]),
     colorField,
     theme,

@@ -49,6 +49,10 @@ const ROOM5_START = "3回 繰り返す：\n\t人形 が 歩く。\n人形 が �
 const turn = "人形 が ぜんまい を 巻く。\n";
 const ROOM5_REST = "人形 が 上 を 向く。\n" + steps(2) + "人形 が 左 を 向く。\n" + steps(3) + turn + "人形 が 右 を 向く。\n" + steps(3) + turn;
 
+// 部屋6（穴）：はじめは歩くだけ。答えは、目の前が穴なら跳ぶ。
+const ROOM6_START = "13回 繰り返す：\n\t人形 が 歩く。\n";
+const ROOM6_ANSWER = "13回 繰り返す：\n\t目の前 = 「穴」 なら、人形 が 跳ぶ。\n\tそうでなければ、人形 が 歩く。\n";
+
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
@@ -58,6 +62,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "04_色の仕分け.wokoto": { changes: [[ROOM4_START, ROOM4_ANSWER]] },
   // 一を巻いたら、三の上を通って二へ、それから三へ。
   "05_ぜんまいの順番.wokoto": { changes: [[ROOM5_START, ROOM5_START + ROOM5_REST]] },
+  // 目の前が穴なら跳ぶ、そうでなければ歩く。
+  "06_変わる床.wokoto": { changes: [[ROOM6_START, ROOM6_ANSWER]] },
   // 繰り返しの回数を 12 に。
   "03_長い廊下.wokoto": { changes: [[ROOM3_START, ROOM3_START.replace("2回", "12回")]] },
 };
@@ -82,14 +88,21 @@ for (const stage of STAGES) {
   }, answers[stage.file]?.timeout ?? 20000);
 }
 
-test("部屋1：歩きすぎると壁にぶつかって止まり、そこから先の手順は動かない", () => {
-  const stage = STAGES[0];
-  const game = gameOf(stage.text.replace(TWO_STEPS, steps(12)));
+test("部屋2：角で曲がらずに歩きすぎると壁にぶつかって止まり、そこから先の手順は動かない", () => {
+  const game = gameOf(STAGES[1].text.replace(ROOM2_START, steps(8)));
   for (let i = 0; i < 1800; i++) step(game, { keys: [] });
   expect(game.variables.get("止まった")).toBe(true);
-  // 人形は、壁の手前（9列目）で止まる。12手のうち、8手目（壁にぶつかった手）までで止まる。
-  expect(game.variables.get("人形の列")).toBe(9);
-  expect(game.variables.get("済んだ")).toBe(8);
+  // 人形は、角（6列目）で止まる。8手のうち、5手目（壁にぶつかった手）までで止まる。
+  expect(game.variables.get("人形の列")).toBe(6);
+  expect(game.variables.get("済んだ")).toBe(5);
+});
+
+test("部屋1：米俵を拾ってクリアしたら、残りの手は動かさない（歩きすぎても壁にぶつからない）", () => {
+  const game = gameOf(STAGES[0].text.replace(TWO_STEPS, steps(12)));
+  for (let i = 0; i < 1800; i++) step(game, { keys: [] });
+  expect(game.variables.get("クリア")).toBe(true);
+  expect(game.variables.get("止まった")).toBe(false);
+  expect(game.variables.get("済んだ")).toBe(6);
 });
 
 test("メニュー：はじめるを押すと「遊ぶ」が 0（つづき）に、ステージの札を押すとその番号になる", () => {
@@ -244,10 +257,10 @@ test("部屋2：向いた方へ歩き、上を向くと背中の絵になる。�
 });
 
 test("壁にぶつかったら、止まったわけと、何手目かが入る", () => {
-  const game = gameOf(STAGES[0].text.replace(TWO_STEPS, steps(9)));
+  const game = gameOf(STAGES[1].text.replace(ROOM2_START, steps(6)));
   for (let i = 0; i < 1800; i++) step(game, { keys: [] });
   expect(game.variables.get("止まったわけ")).toBe("壁にぶつかって止まりました。");
-  expect(game.variables.get("済んだ")).toBe(8);
+  expect(game.variables.get("済んだ")).toBe(5);
 });
 
 test("書き込める行の数：部屋3 は 3 行まで。空の行・コメント・繰り返しの見出しの数え方", () => {
@@ -352,4 +365,51 @@ test("ぜんまいのない部屋（1〜4）には、ぜんまいの仕組みが
   for (const stage of STAGES.slice(0, 4)) {
     expect(stage.text, stage.file).not.toContain("ぜんまいを巻く");
   }
+});
+
+// 部屋6 を、書き込みを入れ替えて最後まで動かす。
+function holeRun(program: string) {
+  const game = gameOf(STAGES[5].text.replace(ROOM6_START, program));
+  for (let i = 0; i < 1800 && game.variables.get("止まった") !== true && game.variables.get("クリア") !== true; i++) {
+    step(game, { keys: [] });
+  }
+  return game;
+}
+
+test("部屋6：？ のマスは毎回 穴 か 床 になり、1つは必ず穴。穴どうしはとなり合わない", () => {
+  for (let i = 0; i < 30; i++) {
+    const row = (gameOf(STAGES[5].text).variables.get("地図") as string[])[2];
+    expect(row).toContain("穴");
+    expect(row).not.toContain("？");
+    expect(row).not.toContain("穴穴");
+  }
+});
+
+test("部屋6：答えは毎回クリアできる。歩くだけ・跳ぶだけ は穴に落ちることがある", () => {
+  for (let i = 0; i < 20; i++) {
+    expect(holeRun(ROOM6_ANSWER).variables.get("クリア")).toBe(true);
+  }
+  const walk = holeRun(ROOM6_START);
+  expect(walk.variables.get("止まったわけ")).toBe("穴に落ちて止まりました。");
+  // 跳ぶだけ：穴に降りるか、跳び越えすぎて米俵を拾えないことがある（30回のうち、どこかで失敗する）。
+  const results = Array.from({ length: 30 }, () => holeRun("13回 繰り返す：\n\t人形 が 跳ぶ。\n").variables.get("クリア"));
+  expect(results).toContain(false);
+});
+
+test("部屋6：目の前は、読んだ手のとおりに動いたあとの、前のマス", () => {
+  // 穴の場所を決めておく（人形は2列目、穴は5・7・10・12列目）。
+  const room = STAGES[5].text.replace("「#人..？.？..？.？..俵#」", "「#人..穴.穴..穴.穴..俵#」");
+  const seen = (program: string) => {
+    const game = gameOf(room.replace(ROOM6_START, program + "見た を 目の前 に する。\n"));
+    return game.variables.get("見た");
+  };
+  const walk = "人形 が 歩く。\n";
+  expect(seen("")).toBe("床");
+  expect(seen(walk)).toBe("床");
+  expect(seen(walk + walk)).toBe("穴");
+  expect(seen("人形 が 上 を 向く。\n")).toBe("壁");
+  // 2歩・跳ぶ で 6列目。前の7列目は穴。
+  expect(seen(walk + walk + "人形 が 跳ぶ。\n")).toBe("穴");
+  // 穴に歩いて落ちる手のあとは、予定を進めない（前は穴のまま）。
+  expect(seen(walk + walk + walk + walk)).toBe("穴");
 });
