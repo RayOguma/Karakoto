@@ -10,6 +10,8 @@
   （人形_後ろ.png、人形_右.png …）。--名前 がなければ 人形_1.png、人形_2.png … になる。
 - どれも縦を --高さ ドット（はじめは 64）にそろえる。ドットの真ん中の色を拾うので、線がにじまない。
 - 色は --色 色まで（はじめは 14）に減らす。
+- 大・中・小のように大きさの差を残したいときは --比をそのまま を付ける（いちばん高いものが --高さ になる）。
+    python 道具/ドットにする.py 素材/元/米俵.png 素材/米俵 --名前 大,中,小 --比をそのまま --高さ 28
 - 床や壁のように、透明にしない四角い絵は --タイル 48 を付ける（背景を消さず、48×48 にする。
   確認用は、3×3 に並べて、つなぎ目が見えるようにしたもの）。
     python 道具/ドットにする.py 素材/元/床.png 素材/床.png --タイル 48 --色 8
@@ -116,7 +118,8 @@ def main() -> None:
     p.add_argument("--名前", default="", help="何体も並んでいるときの名前。カンマで区切る（例：後ろ,右,左）")
     p.add_argument("--白", type=int, default=230, help="この明るさより白いところを背景とみなす（はじめは 230）")
     p.add_argument("--確認なし", action="store_true", help="6倍の確認用を作らない")
-    p.add_argument("--タイル", type=int, default=0, help="床や壁のような、透明にしない四角い絵。縦横このドット数にする（例：48）")
+    p.add_argument("--比をそのまま", action="store_true", help="何体も並んでいるとき、大きさの比を変えない（いちばん高いものを --高さ にする）")
+    p.add_argument("--タイル",type=int, default=0, help="床や壁のような、透明にしない四角い絵。縦横このドット数にする（例：48）")
     args = p.parse_args()
 
     source = Path(args.元)
@@ -143,8 +146,11 @@ def main() -> None:
         labels = names or [str(i + 1) for i in range(len(figures))]
         targets = [stem.parent / f"{stem.name}_{label}.png" for label in labels]
 
+    tallest = max(f.height for f in figures)
     for figure, target in zip(figures, targets):
-        dots = to_dots(figure, args.高さ, args.色)
+        # --比をそのまま：いちばん高いものを --高さ にし、ほかは同じ倍率で縮める（大・中・小の差が残る）
+        height = max(1, round(figure.height * args.高さ / tallest)) if args.比をそのまま else args.高さ
+        dots = to_dots(figure, height, args.色)
         target.parent.mkdir(parents=True, exist_ok=True)
         dots.save(target)
         print(f"{target}（横 {dots.width} × 縦 {dots.height}）")
