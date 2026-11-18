@@ -10,6 +10,9 @@
   （人形_後ろ.png、人形_右.png …）。--名前 がなければ 人形_1.png、人形_2.png … になる。
 - どれも縦を --高さ ドット（はじめは 64）にそろえる。ドットの真ん中の色を拾うので、線がにじまない。
 - 色は --色 色まで（はじめは 14）に減らす。
+- 床や壁のように、透明にしない四角い絵は --タイル 48 を付ける（背景を消さず、48×48 にする。
+  確認用は、3×3 に並べて、つなぎ目が見えるようにしたもの）。
+    python 道具/ドットにする.py 素材/元/床.png 素材/床.png --タイル 48 --色 8
 - 見る用に、6倍に拡大した「…_確認用6倍.png」も一緒に作る（--確認なし で作らない）。
 
 必要なもの：Python と Pillow（pip install pillow）。
@@ -85,6 +88,25 @@ def to_dots(figure: Image.Image, height: int, colors: int) -> Image.Image:
     return out
 
 
+def save_tile(source: Path, target: Path, size: int, colors: int, check: bool) -> None:
+    """床や壁のタイル：背景を消さず、絵全体を size × size ドットにする。
+    確認用は、3×3 に並べて6倍にしたもの（並べたときのつなぎ目を見る）。"""
+    im = Image.open(source).convert("RGB")
+    tile = im.resize((size, size), Image.BOX)
+    tile = tile.quantize(colors, method=Image.Quantize.MEDIANCUT).convert("RGB")
+    target = target if target.suffix == ".png" else target.with_suffix(".png")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tile.save(target)
+    print(f"{target}（横 {size} × 縦 {size}）")
+    if check:
+        grid = Image.new("RGB", (size * 3, size * 3))
+        for y in range(3):
+            for x in range(3):
+                grid.paste(tile, (x * size, y * size))
+        grid = grid.resize((grid.width * 6, grid.height * 6), Image.NEAREST)
+        grid.save(target.with_name(target.stem + "_確認用3x3.png"))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="AI の絵を、ゲームで使うドット絵に縮める")
     p.add_argument("元", help="元の絵（png）")
@@ -94,11 +116,16 @@ def main() -> None:
     p.add_argument("--名前", default="", help="何体も並んでいるときの名前。カンマで区切る（例：後ろ,右,左）")
     p.add_argument("--白", type=int, default=230, help="この明るさより白いところを背景とみなす（はじめは 230）")
     p.add_argument("--確認なし", action="store_true", help="6倍の確認用を作らない")
+    p.add_argument("--タイル", type=int, default=0, help="床や壁のような、透明にしない四角い絵。縦横このドット数にする（例：48）")
     args = p.parse_args()
 
     source = Path(args.元)
     if not source.exists():
         sys.exit(f"「{source}」が見つかりません。")
+
+    if args.タイル:
+        save_tile(source, Path(args.出力), args.タイル, args.色, not args.確認なし)
+        return
 
     im = clear_background(Image.open(source), args.白)
     figures = split_figures(im, min_gap=max(4, im.width // 100))
