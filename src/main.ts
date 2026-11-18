@@ -20,6 +20,7 @@ import {
 } from "wokoto";
 import { CHAPTERS, type Chapter, chapterOfLink, renderChapter } from "./book";
 import { createCodeEditor } from "./editor";
+import { createLessonPlayer, dollVerbsOf, LESSONS } from "./lesson";
 import { lineOf, problemsOf } from "./problems";
 import { forbiddenNames, lineLimit, writtenLines } from "./regions";
 import { handleSounds, imageOf, setVolume, stopAllSounds } from "./media";
@@ -320,12 +321,6 @@ function reportStop(state: GameState) {
   showProblem(gameText, at ? new CheckError(message, at.start, at.end) : new Error(message));
 }
 
-// 「人形 が 上 を 向く。」から、動詞の名前「向く」を取り出す。
-function verbOfUsage(usage: string): string {
-  const words = usage.replace(/。$/, "").trim().split(/\s+/);
-  return words[words.length - 1];
-}
-
 // 文からゲームを作り直す。間違いがあれば、前のゲームを動かしたまま理由を出す。作れたら true。
 function build(text: string): boolean {
   try {
@@ -343,7 +338,7 @@ function build(text: string): boolean {
       throw new CheckError(`人形に書き込めるのは ${limit} 行までです（今は ${written.count} 行）。同じ文が続くところを、まとめられないかな。`, written.at.start, written.at.end);
     }
     // 人形の言葉（歩く・向く など）を呼んだ文を、呼んだ順に覚える。手順の何手目が、どの文から来たかを探すため。
-    const dollVerbs = new Set(wordsOf(text, 0).map((word) => verbOfUsage(word.usage)));
+    const dollVerbs = dollVerbsOf(text);
     const calls: { start: number; end: number }[] = [];
     const next = createGame(check(parse(tokens, text)), { onCall: (verb, at) => dollVerbs.has(verb) && calls.push(at) });
     game = next;
@@ -408,10 +403,13 @@ function openStage(index: number) {
   if (text !== stage.text) {
     build(text);
   }
-  // はじめてステージを開いたら、あそびかたを出す。
+  // はじめてステージを開いたら、あそびかたを出す。お手本は、あそびかたを閉じたあと（見ていない部屋なら）。
   if (!save.tutorialSeen && !tutorialOpen) {
     openTutorial();
+  } else {
+    openLessonIfNew();
   }
+  lessonButton.hidden = !LESSONS[stage.file];
 }
 
 // メニューを開く。ステージの名前と、クリアしたかの並びを、名前「ステージ名」「クリアした」に入れて渡す。
@@ -505,6 +503,9 @@ function closeTutorial() {
     persist();
   }
   canvas.focus();
+  if (mode === "ステージ") {
+    openLessonIfNew();
+  }
 }
 
 tutorialBack.addEventListener("click", () => showTutorialPage(Math.max(0, tutorialAt - 1)));
@@ -517,6 +518,49 @@ tutorialNext.addEventListener("click", () => {
 });
 document.querySelector("#open-tutorial")!.addEventListener("click", openTutorial);
 
+// ---- お手本（部屋の新しい言葉） ----
+// 部屋の本番の前に、その部屋の新しい言葉を、カードの中の仮のステージで動かして見せる（lesson.ts）。
+// 見た部屋はセーブに残し、次からは出さない。帯の「お手本」で、いつでも見返せる。
+
+const lessonLayer = document.querySelector<HTMLElement>("#lesson")!;
+const lessonTitle = document.querySelector<HTMLElement>("#lesson-title")!;
+const lessonExplain = document.querySelector<HTMLElement>("#lesson-explain")!;
+const lessonButton = document.querySelector<HTMLButtonElement>("#open-lesson")!;
+const lessonPlayer = createLessonPlayer({
+  canvas: document.querySelector<HTMLCanvasElement>("#lesson-stage")!,
+  code: document.querySelector<HTMLElement>("#lesson-code")!,
+  imageOf,
+});
+
+function openLesson() {
+  const lesson = mode === "ステージ" ? LESSONS[STAGES[stageIndex].file] : undefined;
+  if (!lesson) {
+    return;
+  }
+  closeOverlay();
+  overlayOpen = "お手本";
+  lessonLayer.hidden = false;
+  lessonTitle.textContent = lesson.title;
+  lessonExplain.replaceChildren(...lesson.explain.map((line) => Object.assign(document.createElement("p"), { textContent: line })));
+  lessonPlayer.open(lesson);
+  document.querySelector<HTMLButtonElement>("#lesson-start")!.focus();
+  if (!save.lessonsSeen.includes(lesson.file)) {
+    save.lessonsSeen.push(lesson.file);
+    persist();
+  }
+}
+
+function openLessonIfNew() {
+  const file = STAGES[stageIndex].file;
+  if (LESSONS[file] && !save.lessonsSeen.includes(file)) {
+    openLesson();
+  }
+}
+
+lessonButton.addEventListener("click", openLesson);
+document.querySelector("#lesson-again")!.addEventListener("click", () => lessonPlayer.replay());
+document.querySelector("#lesson-start")!.addEventListener("click", () => closeOverlay());
+
 // ---- 教科書と人形の言葉 ----
 // どちらも窓の上に重ねて出し、開いている間はゲームを止める。Esc か「とじる」で閉じる。
 // 教科書は をこと の教科書（book.ts）。人形の言葉は、部屋の文の「# 人形の言葉：」の行（words.ts）。
@@ -527,7 +571,7 @@ const bookBody = document.querySelector<HTMLElement>("#book-body")!;
 const words = document.querySelector<HTMLElement>("#words")!;
 const wordsTitle = document.querySelector<HTMLElement>("#words-title")!;
 const wordsList = document.querySelector<HTMLElement>("#words-list")!;
-let overlayOpen: "教科書" | "人形の言葉" | null = null;
+let overlayOpen: "教科書" | "人形の言葉" | "お手本" | null = null;
 // 最後に読んでいた章（開き直すと、そこから）。
 let chapterAt: Chapter = CHAPTERS[0];
 
@@ -615,6 +659,8 @@ function closeOverlay() {
   overlayOpen = null;
   book.hidden = true;
   words.hidden = true;
+  lessonLayer.hidden = true;
+  lessonPlayer.close();
   canvas.focus();
 }
 
@@ -626,7 +672,7 @@ document.querySelector("#words-to-book")!.addEventListener("click", () => {
   chapterAt = CHAPTERS.find((chapter) => chapter.file.startsWith("05_")) ?? chapterAt;
   openBook();
 });
-for (const layer of [book, words]) {
+for (const layer of [book, words, lessonLayer]) {
   // 外側（暗いところ）を押しても閉じる。
   layer.addEventListener("click", (event) => {
     if (event.target === layer) {

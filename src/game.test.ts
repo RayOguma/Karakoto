@@ -1,6 +1,7 @@
 // ゲーム/ の をこと の文が、読めて動くか。部屋は、書き換える前はクリアできず、書き換えたらクリアできるか。
 import { check, createGame, type GameState, parse, readSettings, step, tokenize } from "wokoto";
 import { expect, test } from "vitest";
+import { codeLineOf, dollVerbsOf, LESSONS } from "./lesson";
 import { lineLimit, writtenLines } from "./regions";
 import { SETTINGS_TEXT, STAGES } from "./stages";
 
@@ -35,13 +36,17 @@ function cleared(source: string, frames = 1800): boolean {
 const TWO_STEPS = "人形 が 歩く。\n人形 が 歩く。\n";
 const steps = (n: number) => "人形 が 歩く。\n".repeat(n);
 
+// 部屋2・3 のはじめの書き込み（お手本入り。部屋2 は向きがまちがっている、部屋3 は回数が足りない）。
+const ROOM2_START = steps(4) + "人形 が 下 を 向く。\n" + steps(3);
+const ROOM3_START = "2回 繰り返す：\n\t人形 が 歩く。\n";
+
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
   // 4歩で角に着いたら、上を向いてから3歩。
-  "02_曲がり角.wokoto": { changes: [[steps(7), steps(4) + "人形 が 上 を 向く。\n" + steps(3)]] },
-  // 12歩を、繰り返しの2行で。
-  "03_長い廊下.wokoto": { changes: [[steps(3), "12回 繰り返す：\n\t人形 が 歩く。\n"]] },
+  "02_曲がり角.wokoto": { changes: [["人形 が 下 を 向く。", "人形 が 上 を 向く。"]] },
+  // 繰り返しの回数を 12 に。
+  "03_長い廊下.wokoto": { changes: [[ROOM3_START, ROOM3_START.replace("2回", "12回")]] },
 };
 
 const apply = (text: string, changes: [string, string][]) => changes.reduce((done, [before, after]) => done.replace(before, after), text);
@@ -211,14 +216,14 @@ test("メニュー：せっていの下の小さいボタンで、教科書と�
 
 test("部屋2：向いた方へ歩き、上を向くと背中の絵になる。右・左・上・下 でない向きは教える", () => {
   const stage = STAGES[1];
-  const turned = stage.text.replace(steps(7), steps(4) + "人形 が 上 を 向く。\n" + steps(1));
+  const turned = stage.text.replace(ROOM2_START, steps(4) + "人形 が 上 を 向く。\n" + steps(1));
   const game = gameOf(turned);
   for (let i = 0; i < 600; i++) step(game, { keys: [] });
   expect(game.variables.get("人形の向き")).toBe("上");
   expect(game.variables.get("人形の段")).toBe(5);
   expect(game.things.find((thing) => thing.kinds.includes("人形"))!.image).toBe("人形_後ろ.png");
   // 向けない向きは、その手で止まり、わけが入る（からこと が、その行を下に出す）。
-  const wrong = gameOf(stage.text.replace(steps(7), "人形 が 歩く。\n人形 が 真ん中 を 向く。\n人形 が 歩く。\n"));
+  const wrong = gameOf(stage.text.replace(ROOM2_START, "人形 が 歩く。\n人形 が 真ん中 を 向く。\n人形 が 歩く。\n"));
   for (let i = 0; i < 600; i++) step(wrong, { keys: [] });
   expect(wrong.variables.get("止まった")).toBe(true);
   expect(wrong.variables.get("済んだ")).toBe(2);
@@ -236,7 +241,26 @@ test("書き込める行の数：部屋3 は 3 行まで。空の行・コメン
   const room = STAGES[2].text;
   expect(lineLimit(room)).toBe(3);
   expect(lineLimit(STAGES[0].text)).toBeNull();
-  expect(writtenLines(room).count).toBe(3);
-  expect(writtenLines(room.replace(steps(3), steps(12))).count).toBe(12);
-  expect(writtenLines(room.replace(steps(3), "# メモ\n\n12回 繰り返す：\n\t人形 が 歩く。\n")).count).toBe(2);
+  expect(writtenLines(room).count).toBe(2);
+  expect(writtenLines(room.replace(ROOM3_START, steps(12))).count).toBe(12);
+  expect(writtenLines(room.replace(ROOM3_START, "# メモ\n\n12回 繰り返す：\n\t人形 が 歩く。\n")).count).toBe(2);
+});
+
+test("お手本：どの部屋にもお手本があり、仮のステージはお手本の書き込みどおりに動いて米俵を拾う", () => {
+  for (const stage of STAGES) {
+    const lesson = LESSONS[stage.file];
+    expect(lesson, stage.file).toBeDefined();
+    expect(lesson.title, stage.file).not.toBe("");
+    expect(lesson.explain.length, stage.file).toBeGreaterThan(0);
+    expect(lesson.code.trim(), stage.file).not.toBe("");
+    expect(cleared(lesson.text), stage.file).toBe(true);
+  }
+});
+
+test("お手本：動かしている手の文が、お手本の書き込みの何行目か（繰り返しの中なら同じ行）", () => {
+  const lesson = LESSONS["03_長い廊下.wokoto"];
+  const lines: number[] = [];
+  createGame(check(parse(tokenize(lesson.text), lesson.text)), { onCall: (verb, at) => dollVerbsOf(lesson.text).has(verb) && lines.push(codeLineOf(lesson, at.start)) });
+  expect(lines).toEqual([1, 1, 1, 1]);
+  expect(lesson.code.split("\n")[1]).toBe("\t人形 が 歩く。");
 });

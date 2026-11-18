@@ -785,6 +785,88 @@
         border: 1px solid var(--ui-border-strong);
       }
 
+      /* お手本（新しい言葉のカード） */
+      .lesson-sheet {
+        width: min(920px, 94vw);
+      }
+      .lesson-main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+        gap: 26px;
+        padding: 24px 28px 20px;
+      }
+      #lesson-title {
+        margin: 0 0 14px;
+        padding: 10px 16px;
+        background: var(--editor-background);
+        border-left: 2px solid var(--ui-highlight);
+        font-family: "BIZ UDGothic", monospace;
+        font-size: 22px;
+        font-weight: 400;
+        letter-spacing: 0;
+        color: var(--ui-highlight);
+      }
+      #lesson-explain p {
+        margin: 0 0 8px;
+        font-size: 15px;
+        line-height: 1.9;
+      }
+      .lesson-code-label {
+        margin: 18px 0 6px;
+        color: var(--ui-text-faint);
+        font-size: 11px;
+        letter-spacing: 0.2em;
+      }
+      #lesson-code {
+        padding: 8px 0;
+        background: var(--editor-background);
+        border: 1px solid var(--ui-border);
+        font-family: "BIZ UDGothic", monospace;
+        font-size: 17px;
+        line-height: 1.8;
+        letter-spacing: 0;
+        white-space: pre;
+        tab-size: 4;
+      }
+      .lesson-line {
+        padding: 0 14px;
+        border-left: 3px solid transparent;
+        transition: background 0.15s;
+      }
+      .lesson-line.current {
+        background: color-mix(in srgb, var(--ui-highlight) 18%, transparent);
+        border-left-color: var(--ui-highlight);
+      }
+      #lesson-stage {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        align-self: start;
+        background: #0f0d0b;
+        border: 1px solid var(--ui-border);
+      }
+      .lesson-sheet footer {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 10px 10px 28px;
+        border-top: 1px solid var(--ui-border);
+        color: var(--ui-text-faint);
+        font-size: 12px;
+      }
+      .lesson-sheet footer .tool {
+        height: 34px;
+        border: 1px solid var(--ui-border-strong);
+        padding: 0 18px;
+      }
+      .lesson-sheet footer .tool.primary {
+        border-color: var(--ui-highlight);
+        color: var(--ui-highlight);
+      }
+      .lesson-sheet footer .tool.primary:hover {
+        background: var(--ui-highlight);
+        color: var(--ui-ground);
+      }
+
       /* 役割の色分け（エディタの外：教科書・人形の言葉・あそびかた） */
       .nk-subject {
         color: var(--role-subject);
@@ -830,6 +912,7 @@
           <button id="open-tutorial" class="tool" type="button" title="遊び方と、文の決まりを見る">あそびかた</button>
           <button id="open-book" class="tool" type="button" title="をこと の教科書を読む">教科書</button>
           <button id="open-words" class="tool" type="button" title="この部屋で、からくり人形が分かる言葉の一覧">人形の言葉</button>
+          <button id="open-lesson" class="tool" type="button" title="この部屋の新しい言葉を、お手本の動きで見る">お手本</button>
           <button id="hint" class="tool" type="button" title="押すたびに、ヒントが1つずつ増える">ヒント</button>
           <button id="open-settings" class="tool" type="button" title="音の大きさやテーマを変える">せってい</button>
           <button id="menu" class="tool" type="button" title="タイトルと部屋選びに戻る">メニュー</button>
@@ -928,6 +1011,29 @@
           <nav id="book-toc"></nav>
           <article id="book-body"></article>
         </div>
+      </div>
+    </div>
+    <div id="lesson" class="layer" hidden>
+      <div class="sheet lesson-sheet">
+        <header>
+          <span class="title">新しい言葉</span>
+          <span class="sub">本番の前に、お手本の動きを見てみよう</span>
+        </header>
+        <div class="lesson-main">
+          <div class="lesson-text">
+            <h3 id="lesson-title"></h3>
+            <div id="lesson-explain"></div>
+            <div class="lesson-code-label">お手本の書き込み</div>
+            <div id="lesson-code"></div>
+          </div>
+          <canvas id="lesson-stage"></canvas>
+        </div>
+        <footer>
+          <span>光っている行が、今動いている文。</span>
+          <span class="spacer"></span>
+          <button id="lesson-again" class="tool" type="button">もう一度</button>
+          <button id="lesson-start" class="tool primary" type="button">本番へ</button>
+        </footer>
       </div>
     </div>
     <div id="words" class="layer" hidden>

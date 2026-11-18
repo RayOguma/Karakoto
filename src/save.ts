@@ -17,10 +17,12 @@ export type SaveData = {
   unlockAll: boolean;
   // あそびかた（チュートリアル）を見たか。見ていなければ、はじめてステージを開いたときに出す。
   tutorialSeen: boolean;
+  // お手本（部屋の新しい言葉のカード）を見た部屋のファイル名。見ていない部屋を開くと、本番の前に出す。
+  lessonsSeen: string[];
 };
 
 export function emptySave(): SaveData {
-  return { cleared: [], texts: {}, settings: null, unlockAll: false, tutorialSeen: false };
+  return { cleared: [], texts: {}, settings: null, unlockAll: false, tutorialSeen: false, lessonsSeen: [] };
 }
 
 // 読む。なかったり壊れていたりしたら、空のセーブ。
@@ -37,6 +39,7 @@ export function loadSave(storage: Pick<Storage, "getItem">): SaveData {
       settings: typeof data.settings === "string" ? data.settings : null,
       unlockAll: data.unlockAll === true,
       tutorialSeen: data.tutorialSeen === true,
+      lessonsSeen: Array.isArray(data.lessonsSeen) ? data.lessonsSeen.filter((item): item is string => typeof item === "string") : [],
     };
   } catch {
     return emptySave();
