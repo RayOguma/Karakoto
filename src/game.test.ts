@@ -30,9 +30,9 @@ function cleared(source: string, frames = 1800): boolean {
   return false;
 }
 
-// 部屋1 のはじめの書き込み（歩く を2回）と、歩く を n 回にしたもの。
-const TWO_STEPS = "歩く。\n歩く。\n";
-const steps = (n: number) => "歩く。\n".repeat(n);
+// 部屋1 のはじめの書き込み（人形 が 歩く を2回）と、n 回にしたもの。
+const TWO_STEPS = "人形 が 歩く。\n人形 が 歩く。\n";
+const steps = (n: number) => "人形 が 歩く。\n".repeat(n);
 
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
@@ -75,12 +75,12 @@ test("メニュー：はじめるを押すと「遊ぶ」が 0（つづき）に
   game.variables.set("クリアした", [true, false, false]);
   game.variables.set("遊べる", [true, true, false]);
   step(game, { keys: [] });
-  // 画面の幅 800 なので真ん中は 400。はじめボタン は 横 250 縦 160（下から）、幅 300 高さ 60。クリックの位置は上から数える。
-  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 160 - 30 }] });
+  // 画面の幅 800 なので真ん中は 400。はじめボタン は 横 300 縦 190（下から）、幅 200 高さ 40。クリックの位置は上から数える。
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 190 - 20 }] });
   expect(game.variables.get("遊ぶ")).toBe(0);
   game.variables.set("遊ぶ", null);
-  // えらぶボタン（縦 110、高さ 40）を押して、ステージ選択へ。
-  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  // えらぶボタン（縦 140、高さ 40）を押して、ステージ選択へ。
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 140 - 20 }] });
   step(game, { keys: [] });
   // 札は 横 (400 - 256 + 列 * 108) 縦 294、大きさ 80。クリアした1枚目にだけ、右上の角に肉球が付く。2枚目を押す。
   const cards = game.things.filter((thing) => thing.kinds.includes("札"));
@@ -108,7 +108,7 @@ test("メニュー：字の部品（副題・札の名前）が真ん中にそ�
   const center = (thing: { x: number; width: number }) => thing.x + thing.width / 2;
   const subtitle = game.things.find((thing) => thing.kinds.includes("副題"))!;
   expect(Math.abs(center(subtitle) - 400)).toBeLessThan(1);
-  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 140 - 20 }] });
   step(game, { keys: [] });
   const cards = game.things.filter((thing) => thing.kinds.includes("札"));
   const names = game.things.filter((thing) => thing.kinds.includes("札名"));
@@ -130,7 +130,7 @@ test("メニュー：まだ遊べない札には南京錠が出て、押して�
   game.variables.set("クリアした", [true, false, false]);
   game.variables.set("遊べる", [true, true, false]);
   step(game, { keys: [] });
-  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 140 - 20 }] });
   step(game, { keys: [] });
   expect(game.things.filter((thing) => thing.kinds.includes("錠"))).toHaveLength(1);
   // 3枚目（横 144 + 216）を押す。
@@ -147,7 +147,7 @@ test("メニュー：ひらけたページがあると ▶ が出て、押すと
   game.variables.set("ページ数", 2);
   game.variables.set("ひらけたページ", 2);
   step(game, { keys: [] });
-  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 140 - 20 }] });
   step(game, { keys: [] });
   const labels = () => game.things.filter((thing) => thing.kinds.includes("札番号")).map((thing) => thing.label);
   expect(labels()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
@@ -179,7 +179,7 @@ test("メニュー：タイトルとステージ選択を行き来しても、�
   const count = (kind: string) => game.things.filter((thing) => thing.kinds[0] === kind).length;
   step(game, { keys: [] });
   // ステージ選択へ（えらぶボタン）。
-  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 110 - 20 }] });
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 140 - 20 }] });
   for (let i = 0; i < 5; i++) step(game, { keys: [] });
   expect(count("次へボタン")).toBe(1);
   expect(count("前へボタン")).toBe(1);
@@ -192,4 +192,14 @@ test("メニュー：タイトルとステージ選択を行き来しても、�
   expect(count("人形")).toBe(1);
   expect(count("米俵")).toBe(1);
   expect(game.things.find((thing) => thing.kinds.includes("人形"))!.x).toBeLessThan(800);
+});
+
+test("メニュー：せっていの下の小さいボタンで、教科書と人形の言葉を開く", () => {
+  const game = gameOf(menu);
+  step(game, { keys: [] });
+  // 教科書ボタン は 横 300 縦 56、言葉ボタン は 横 404 縦 56（どちらも 幅 96 高さ 26）。
+  step(game, { keys: [], clicks: [{ x: 300 + 48, y: 450 - 56 - 13 }] });
+  expect(game.variables.get("教科書を開く")).toBe(true);
+  step(game, { keys: [], clicks: [{ x: 404 + 48, y: 450 - 56 - 13 }] });
+  expect(game.variables.get("言葉を開く")).toBe(true);
 });

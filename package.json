@@ -22,6 +22,7 @@
     "electron": "^44.9.3",
     "electron-builder": "^26.18.0",
     "gh-pages": "^6.3.0",
+    "marked": "^18.2.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
     "vitest": "^5.0.4",

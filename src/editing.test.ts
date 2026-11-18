@@ -33,13 +33,13 @@ const readable = (text: string) => () => check(parse(tokenize(text), text));
 
 test("Tab はタブを入れる（スペースではない）。書いたあとの文は、をこと で読める", () => {
   // 部屋1 の変えられるところを「繰り返す」にして、字下げした行の後で、行を足す。
-  const source = stage(ROOM1).replace("歩く。\n歩く。\n", "3回 繰り返す：\n\t歩く。\n");
-  const line = "\t歩く。";
+  const source = stage(ROOM1).replace("人形 が 歩く。\n人形 が 歩く。\n", "3回 繰り返す：\n\t人形 が 歩く。\n");
+  const line = "\t人形 が 歩く。";
   const end = source.indexOf(line) + line.length;
   const afterEnter = press(source, end, insertNewline);
   // Enter で、同じ深さ（タブ1つ）の行ができる。
   expect(afterEnter.text.slice(end, end + 2)).toBe("\n\t");
-  const typed = type(afterEnter.text, afterEnter.head, "歩く。");
+  const typed = type(afterEnter.text, afterEnter.head, "人形 が 歩く。");
   expect(readable(typed.text)).not.toThrow();
 });
 
@@ -49,7 +49,7 @@ test("Enter：「：」で終わる行の次は、1段深くなる", () => {
   const typed = type(source, free, "3回 繰り返す：");
   const afterEnter = press(typed.text, typed.head, insertNewline);
   expect(afterEnter.text.slice(typed.head, typed.head + 2)).toBe("\n\t");
-  const done = type(afterEnter.text, afterEnter.head, "歩く。");
+  const done = type(afterEnter.text, afterEnter.head, "人形 が 歩く。");
   expect(readable(done.text)).not.toThrow();
 });
 
@@ -58,7 +58,7 @@ test("Tab を押してから書いても、をこと で読める（スペース
   const free = source.lastIndexOf("# ▼ 変えられる") + "# ▼ 変えられる\n".length;
   let now = type(source, free, "3回 繰り返す：\n");
   now = press(now.text, now.head, insertTab);
-  now = type(now.text, now.head, "歩く。");
+  now = type(now.text, now.head, "人形 が 歩く。");
   expect(readable(now.text)).not.toThrow();
 });
 

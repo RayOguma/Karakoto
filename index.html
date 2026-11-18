@@ -507,6 +507,309 @@
         background: var(--ui-highlight);
         color: var(--ui-ground);
       }
+      code.inline {
+        padding: 1px 6px;
+        background: var(--editor-background);
+        border: 1px solid var(--ui-border);
+        font-family: "BIZ UDGothic", monospace;
+        letter-spacing: 0;
+      }
+
+      /* ---- 教科書・人形の言葉（窓の上に重ねる） ---- */
+      .layer {
+        position: fixed;
+        inset: 0;
+        z-index: 15;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(10, 8, 7, 0.78);
+      }
+      .layer[hidden] {
+        display: none;
+      }
+      .sheet {
+        display: flex;
+        flex-direction: column;
+        background: var(--ui-panel);
+        border: 1px solid var(--ui-border-strong);
+        outline: 1px solid var(--ui-border);
+        outline-offset: -7px;
+      }
+      .sheet > header {
+        display: flex;
+        align-items: stretch;
+        gap: 14px;
+        height: 52px;
+        padding-left: 26px;
+        border-bottom: 1px solid var(--ui-border);
+      }
+      .sheet > header .title {
+        display: flex;
+        align-items: center;
+        font-family: var(--mincho);
+        font-weight: 700;
+        font-size: 19px;
+        letter-spacing: 0.25em;
+      }
+      .sheet > header .sub {
+        display: flex;
+        align-items: center;
+        color: var(--ui-text-faint);
+        font-size: 12px;
+        letter-spacing: 0.15em;
+      }
+      .sheet > header .spacer,
+      .sheet > footer .spacer {
+        flex: 1;
+      }
+      .sheet > header .tool {
+        margin: 8px 8px 8px 0;
+        border: 1px solid var(--ui-border-strong);
+      }
+
+      /* 教科書：左に章の一覧、右に本文 */
+      .book-sheet {
+        width: min(1080px, 94vw);
+        height: min(780px, 90vh);
+      }
+      .book-main {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+      }
+      #book-toc {
+        flex: 0 0 220px;
+        overflow: auto;
+        padding: 14px 0;
+        border-right: 1px solid var(--ui-border);
+        background: var(--ui-panel-2);
+      }
+      #book-toc button {
+        display: block;
+        width: 100%;
+        padding: 9px 22px;
+        background: none;
+        border: none;
+        border-left: 2px solid transparent;
+        color: var(--ui-text-muted);
+        text-align: left;
+        font-size: 13px;
+        line-height: 1.5;
+        cursor: pointer;
+      }
+      #book-toc button:hover {
+        color: var(--ui-text);
+        background: var(--ui-hover);
+      }
+      #book-toc button.current {
+        color: var(--ui-highlight);
+        border-left-color: var(--ui-highlight);
+        background: var(--ui-raised);
+      }
+      #book-body {
+        flex: 1;
+        overflow: auto;
+        padding: 30px 48px 60px;
+        font-size: 15px;
+        line-height: 1.95;
+      }
+      #book-body h1,
+      #book-body h2,
+      #book-body h3 {
+        font-family: var(--mincho);
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        line-height: 1.5;
+      }
+      #book-body h1 {
+        margin: 0 0 24px;
+        padding-bottom: 14px;
+        font-size: 28px;
+        border-bottom: 1px solid var(--ui-highlight);
+      }
+      #book-body h2 {
+        margin: 40px 0 14px;
+        font-size: 20px;
+        color: var(--ui-text);
+      }
+      #book-body h2::before {
+        content: "";
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin: 0 12px 4px 0;
+        background: var(--ui-highlight);
+        transform: rotate(45deg);
+      }
+      #book-body h3 {
+        margin: 28px 0 10px;
+        font-size: 16px;
+        color: var(--ui-highlight);
+      }
+      #book-body p,
+      #book-body ul,
+      #book-body ol {
+        margin: 0 0 14px;
+      }
+      #book-body li::marker {
+        color: var(--ui-highlight);
+      }
+      #book-body a {
+        color: var(--ui-highlight);
+        text-decoration: none;
+        border-bottom: 1px solid color-mix(in srgb, var(--ui-highlight) 40%, transparent);
+      }
+      #book-body code {
+        padding: 1px 5px;
+        background: var(--editor-background);
+        border: 1px solid var(--ui-border);
+        font-family: "BIZ UDGothic", monospace;
+        font-size: 0.92em;
+        letter-spacing: 0;
+      }
+      #book-body pre.code {
+        position: relative;
+        margin: 0 0 18px;
+        padding: 14px 18px;
+        overflow: auto;
+        background: var(--editor-background);
+        border: 1px solid var(--ui-border);
+        border-left: 2px solid var(--ui-highlight);
+        font-family: "BIZ UDGothic", monospace;
+        font-size: 15px;
+        line-height: 1.7;
+        letter-spacing: 0;
+        tab-size: 4;
+      }
+      #book-body pre.code code {
+        padding: 0;
+        background: none;
+        border: none;
+        font-size: inherit;
+      }
+      #book-body pre.code.output {
+        border-left-color: var(--ui-text-faint);
+        color: var(--ui-text-muted);
+        padding-top: 26px;
+      }
+      #book-body .code-label {
+        position: absolute;
+        top: 4px;
+        left: 18px;
+        font-family: var(--gothic);
+        font-size: 11px;
+        color: var(--ui-text-faint);
+        letter-spacing: 0.2em;
+      }
+      #book-body table {
+        margin: 0 0 18px;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      #book-body th,
+      #book-body td {
+        padding: 6px 14px;
+        border: 1px solid var(--ui-border);
+        vertical-align: top;
+      }
+      #book-body th {
+        background: var(--ui-panel-2);
+        color: var(--ui-text-muted);
+        font-weight: 500;
+      }
+      #book-body blockquote {
+        margin: 0 0 16px;
+        padding: 8px 18px;
+        border-left: 2px solid var(--ui-border-strong);
+        color: var(--ui-text-muted);
+      }
+      #book-body strong {
+        color: var(--ui-text);
+        border-bottom: 1px solid var(--ui-highlight);
+      }
+
+      /* 人形の言葉 */
+      .words-sheet {
+        width: min(680px, 92vw);
+        max-height: 86vh;
+      }
+      .words-sheet .lead {
+        margin: 18px 30px 6px;
+        color: var(--ui-text-muted);
+        font-size: 13px;
+        line-height: 1.8;
+      }
+      #words-list {
+        margin: 0;
+        padding: 8px 30px 18px;
+        list-style: none;
+        overflow: auto;
+      }
+      #words-list li {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: baseline;
+        gap: 6px 22px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--ui-border);
+      }
+      #words-list code {
+        padding: 6px 12px;
+        background: var(--editor-background);
+        border-left: 2px solid var(--ui-highlight);
+        font-family: "BIZ UDGothic", monospace;
+        font-size: 17px;
+        letter-spacing: 0;
+        white-space: nowrap;
+      }
+      #words-list .note {
+        line-height: 1.7;
+      }
+      #words-list .room {
+        color: var(--ui-text-faint);
+        font-size: 12px;
+        letter-spacing: 0.1em;
+      }
+      .words-sheet footer {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 10px 10px 30px;
+        border-top: 1px solid var(--ui-border);
+        color: var(--ui-text-faint);
+        font-size: 12px;
+      }
+      .words-sheet footer .tool {
+        height: 32px;
+        border: 1px solid var(--ui-border-strong);
+      }
+
+      /* 役割の色分け（エディタの外：教科書・人形の言葉・あそびかた） */
+      .nk-subject {
+        color: var(--role-subject);
+      }
+      .nk-object {
+        color: var(--role-object);
+      }
+      .nk-partner {
+        color: var(--role-partner);
+      }
+      .nk-place {
+        color: var(--role-place);
+      }
+      .nk-amount {
+        color: var(--role-amount);
+      }
+      .nk-action {
+        color: var(--role-action);
+      }
+      .nk-condition {
+        font-weight: 700;
+      }
+      .nk-comment {
+        color: var(--editor-comment);
+      }
     </style>
   </head>
   <body class="menu">
@@ -525,6 +828,8 @@
           <div class="tab" id="tab"><span id="file-name"></span><span class="dot" title="書き換えている"></span></div>
           <div class="spacer"></div>
           <button id="open-tutorial" class="tool" type="button" title="遊び方と、文の決まりを見る">あそびかた</button>
+          <button id="open-book" class="tool" type="button" title="をこと の教科書を読む">教科書</button>
+          <button id="open-words" class="tool" type="button" title="この部屋で、からくり人形が分かる言葉の一覧">人形の言葉</button>
           <button id="hint" class="tool" type="button" title="押すたびに、ヒントが1つずつ増える">ヒント</button>
           <button id="open-settings" class="tool" type="button" title="音の大きさやテーマを変える">せってい</button>
           <button id="menu" class="tool" type="button" title="タイトルと部屋選びに戻る">メニュー</button>
@@ -567,6 +872,15 @@
           <p>下の文を書き直して手を止めると、少したってから、人形がはじめの場所から動き直します。</p>
         </section>
         <section class="page">
+          <h2>教科書と人形の言葉</h2>
+          <p>上の帯の「<b>あそびかた</b>」の横に、ボタンが2つあります。</p>
+          <ul>
+            <li>「<b>人形の言葉</b>」：この部屋で、からくり人形が分かる言葉の一覧です。<code class="inline">人形 が 歩く。</code> のような、人形に覚えさせてある言葉が並んでいます。</li>
+            <li>「<b>教科書</b>」：をこと という言語そのものの教科書です。繰り返しや「なら」など、どの部屋でも使える書き方が載っています。</li>
+          </ul>
+          <p>人形の言葉は、をこと で作られた言葉です。どうやって作るのかは、教科書の5章（関数）でわかります。タイトル画面の「せってい」の下からも開けます。</p>
+        </section>
+        <section class="page">
           <h2>書き直せる行</h2>
           <ul>
             <li>左に <span class="pen">✎</span> の印があって、<span class="pen">金色の線</span>がついた行だけ、書き直せます。</li>
@@ -577,12 +891,12 @@
         </section>
         <section class="page">
           <h2>文の書き方</h2>
-          <pre class="example"><span class="r-action">歩く</span>。</pre>
-          <p>これは「人形が、前へ1マス歩く」という意味です。</p>
+          <pre class="example"><span class="nk-subject">人形 が</span> <span class="nk-action">歩く</span>。</pre>
+          <p>これは「人形が、前へ1マス歩く」という意味です。<b>が</b> の前に書いた「人形」が、歩く人（主語）です。をこと では、このように<b>助詞で言葉の役割が決まり</b>、役割ごとに色が付きます。</p>
           <ul>
             <li>言葉と言葉の間には、<b>空白</b>を入れます。</li>
             <li>文の最後には「<b>。</b>」をつけます。</li>
-            <li>まずは<b>行を増やしてみる</b>のがおすすめです。「歩く。」を2行にすると、2マス歩きます。</li>
+            <li>まずは<b>行を増やしてみる</b>のがおすすめです。「人形 が 歩く。」を2行にすると、2マス歩きます。</li>
           </ul>
         </section>
         <section class="page">
@@ -599,6 +913,36 @@
           <span class="spacer"></span>
           <button id="tutorial-back" class="tool" type="button">もどる</button>
           <button id="tutorial-next" class="tool" type="button">つぎへ</button>
+        </footer>
+      </div>
+    </div>
+    <div id="book" class="layer" hidden>
+      <div class="sheet book-sheet">
+        <header>
+          <span class="title">教科書</span>
+          <span class="sub">をこと 入門</span>
+          <span class="spacer"></span>
+          <button id="close-book" class="tool" type="button">とじる</button>
+        </header>
+        <div class="book-main">
+          <nav id="book-toc"></nav>
+          <article id="book-body"></article>
+        </div>
+      </div>
+    </div>
+    <div id="words" class="layer" hidden>
+      <div class="sheet words-sheet">
+        <header>
+          <span class="title" id="words-title">人形の言葉</span>
+          <span class="spacer"></span>
+          <button id="close-words" class="tool" type="button">とじる</button>
+        </header>
+        <p class="lead">からくり人形に覚えさせてある言葉です。をこと にもとからある言葉ではなく、部屋の文の中で作られています（たたんである行を開くと、作り方が読めます）。</p>
+        <ul id="words-list"></ul>
+        <footer>
+          <span>言葉の作り方は、教科書の5章（関数）で。</span>
+          <span class="spacer"></span>
+          <button id="words-to-book" class="tool" type="button">5章を読む</button>
         </footer>
       </div>
     </div>

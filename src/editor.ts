@@ -17,6 +17,7 @@ import {
 } from "@codemirror/view";
 import { codeFolding, foldEffect, foldGutter, foldService, indentUnit } from "@codemirror/language";
 import { colorRanges } from "wokoto";
+import { COLOR_CLASSES } from "./colors";
 import { insertNewline, insertTab, removeTab, toggleComment } from "./editing";
 import { CLOSE_MARK, findRegions, findValues, insideRegion, lockedSections, OPEN_MARK } from "./regions";
 
@@ -77,16 +78,6 @@ const lineField = StateField.define<DecorationSet>({
 // ---- 役割の色分け ----
 
 const setColors = StateEffect.define<Range<Decoration>[]>();
-const COLOR_CLASSES: Record<string, string> = {
-  主語: "nk-subject",
-  対象: "nk-object",
-  相手: "nk-partner",
-  場所: "nk-place",
-  "数量・値": "nk-amount",
-  動作: "nk-action",
-  条件の印: "nk-condition",
-  コメント: "nk-comment",
-};
 
 const colorField = StateField.define<DecorationSet>({
   create: () => Decoration.none,

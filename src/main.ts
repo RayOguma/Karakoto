@@ -18,12 +18,14 @@ import {
   step,
   tokenize,
 } from "wokoto";
+import { CHAPTERS, type Chapter, chapterOfLink, renderChapter } from "./book";
 import { createCodeEditor } from "./editor";
 import { lineOf, problemsOf } from "./problems";
 import { forbiddenNames } from "./regions";
 import { handleSounds, imageOf, setVolume, stopAllSounds } from "./media";
 import { clearSave, emptySave, loadSave, rememberText, stageText, writeSave } from "./save";
 import { chosenStage, MENU_TEXT, openedPages, PAGE_SIZE, pageCount, playable, SETTINGS_TEXT, STAGES } from "./stages";
+import { allWords, coloredHtml, type DollWord, wordsOf } from "./words";
 
 // ---- 字体 ----
 // ゲームの画面の字は、本文と同じ Zen 角ゴシック。太字にせず、縁も付けない（墨の地に生成りの字で、すっきり見せる）。
@@ -424,6 +426,14 @@ function watchMenu(state: GameState) {
     state.variables.set("設定を開く", false);
     openSettings();
   }
+  if (state.variables.get("教科書を開く") === true) {
+    state.variables.set("教科書を開く", false);
+    openBook();
+  }
+  if (state.variables.get("言葉を開く") === true) {
+    state.variables.set("言葉を開く", false);
+    openWords();
+  }
 }
 
 // ---- あそびかた（チュートリアル） ----
@@ -471,6 +481,124 @@ tutorialNext.addEventListener("click", () => {
   }
 });
 document.querySelector("#open-tutorial")!.addEventListener("click", openTutorial);
+
+// ---- 教科書と人形の言葉 ----
+// どちらも窓の上に重ねて出し、開いている間はゲームを止める。Esc か「とじる」で閉じる。
+// 教科書は をこと の教科書（book.ts）。人形の言葉は、部屋の文の「# 人形の言葉：」の行（words.ts）。
+
+const book = document.querySelector<HTMLElement>("#book")!;
+const bookToc = document.querySelector<HTMLElement>("#book-toc")!;
+const bookBody = document.querySelector<HTMLElement>("#book-body")!;
+const words = document.querySelector<HTMLElement>("#words")!;
+const wordsTitle = document.querySelector<HTMLElement>("#words-title")!;
+const wordsList = document.querySelector<HTMLElement>("#words-list")!;
+let overlayOpen: "教科書" | "人形の言葉" | null = null;
+// 最後に読んでいた章（開き直すと、そこから）。
+let chapterAt: Chapter = CHAPTERS[0];
+
+function showChapter(chapter: Chapter, anchor?: string) {
+  chapterAt = chapter;
+  bookBody.innerHTML = renderChapter(chapter);
+  for (const item of bookToc.querySelectorAll<HTMLElement>("button")) {
+    item.classList.toggle("current", item.dataset.file === chapter.file);
+  }
+  const target = anchor ? [...bookBody.querySelectorAll("h2, h3")].find((h) => h.textContent?.startsWith(anchor)) : null;
+  if (target) {
+    target.scrollIntoView();
+  } else {
+    bookBody.scrollTop = 0;
+  }
+}
+
+bookToc.replaceChildren(
+  ...CHAPTERS.map((chapter) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.dataset.file = chapter.file;
+    item.textContent = chapter.title;
+    item.addEventListener("click", () => showChapter(chapter));
+    return item;
+  }),
+);
+
+// 章の中のリンク：ほかの章なら、この中で開く。外のページなら、ふだんのブラウザで開く（アプリでは窓を作る係が受け持つ）。
+bookBody.addEventListener("click", (event) => {
+  const link = event.target instanceof Element ? event.target.closest("a") : null;
+  if (!link) {
+    return;
+  }
+  event.preventDefault();
+  const href = link.getAttribute("href") ?? "";
+  const chapter = chapterOfLink(href);
+  if (chapter) {
+    showChapter(chapter, decodeURIComponent(href.split("#")[1] ?? "") || undefined);
+  } else if (href.startsWith("http")) {
+    window.open(href, "_blank");
+  }
+});
+
+function openBook() {
+  closeOverlay();
+  overlayOpen = "教科書";
+  book.hidden = false;
+  showChapter(chapterAt);
+}
+
+// 人形の言葉の1行。使い方（色分け付き）と、何をする言葉か。
+function wordRow(word: DollWord, showRoom: boolean): HTMLElement {
+  const row = document.createElement("li");
+  const usage = document.createElement("code");
+  usage.innerHTML = coloredHtml(word.usage, word.context);
+  const note = document.createElement("span");
+  note.className = "note";
+  note.textContent = word.note;
+  row.append(usage, note);
+  if (showRoom) {
+    const room = document.createElement("span");
+    room.className = "room";
+    room.textContent = `部屋${word.room}から`;
+    row.append(room);
+  }
+  return row;
+}
+
+// 部屋の中なら、その部屋で人形が分かる言葉。メニューなら、全部の部屋の言葉（はじめて出てくる部屋つき）。
+function openWords() {
+  closeOverlay();
+  overlayOpen = "人形の言葉";
+  words.hidden = false;
+  const inRoom = mode === "ステージ";
+  const list = inRoom ? wordsOf(STAGES[stageIndex].text, stageIndex + 1) : allWords(STAGES.map((stage) => stage.text));
+  wordsTitle.textContent = inRoom ? `この部屋で 人形が分かる言葉` : "人形の言葉";
+  wordsList.replaceChildren(...list.map((word) => wordRow(word, !inRoom)));
+}
+
+function closeOverlay() {
+  if (!overlayOpen) {
+    return;
+  }
+  overlayOpen = null;
+  book.hidden = true;
+  words.hidden = true;
+  canvas.focus();
+}
+
+document.querySelector("#open-book")!.addEventListener("click", openBook);
+document.querySelector("#open-words")!.addEventListener("click", openWords);
+document.querySelector("#close-book")!.addEventListener("click", closeOverlay);
+document.querySelector("#close-words")!.addEventListener("click", closeOverlay);
+document.querySelector("#words-to-book")!.addEventListener("click", () => {
+  chapterAt = CHAPTERS.find((chapter) => chapter.file.startsWith("05_")) ?? chapterAt;
+  openBook();
+});
+for (const layer of [book, words]) {
+  // 外側（暗いところ）を押しても閉じる。
+  layer.addEventListener("click", (event) => {
+    if (event.target === layer) {
+      closeOverlay();
+    }
+  });
+}
 
 // ---- ヒント ----
 // 「💡 ヒント」を押すたびに、そのステージのヒントを1つずつ増やして見せる（やさしい順）。ステージを開き直すと、はじめから。
@@ -568,6 +696,14 @@ window.addEventListener("pointerup", () => held.delete(MOUSE_KEY));
 const typingInCode = (event: Event) => event.target instanceof Element && event.target.closest("#code, #settings") !== null;
 
 window.addEventListener("keydown", (event) => {
+  // 教科書・人形の言葉は、Esc で閉じる。開いている間は、キーをゲームに渡さない（教科書の中の上下キーでの送りは効く）。
+  if (overlayOpen) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeOverlay();
+    }
+    return;
+  }
   // あそびかたを出している間は、← → でめくる。エンターで次へ、Esc で閉じる。ゲームには渡さない。
   if (tutorialOpen) {
     if (event.key === "ArrowRight" || event.key === "Enter") {
@@ -653,7 +789,7 @@ function frame(now: number) {
   }
   last = now;
   // メニューは、はじめのクリックの前から進める（真ん中にそろえる文などを動かすため）。操作と音は、クリックしてから。
-  if (game && (started || mode === "メニュー") && !settingsOpen && !tutorialOpen) {
+  if (game && (started || mode === "メニュー") && !settingsOpen && !tutorialOpen && !overlayOpen) {
     let steps = 0;
     while (stored >= STEP_SECONDS && steps < 5) {
       const input = started ? { keys: [...new Set([...held, ...pressedSinceStep])], clicks, mouse } : { keys: [] };
