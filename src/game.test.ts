@@ -53,6 +53,11 @@ const ROOM5_REST = "人形 が 上 を 向く。\n" + steps(2) + "人形 が 左
 const ROOM6_START = "13回 繰り返す：\n\t人形 が 歩く。\n";
 const ROOM6_ANSWER = "13回 繰り返す：\n\t目の前 = 「穴」 なら、人形 が 跳ぶ。\n\tそうでなければ、人形 が 歩く。\n";
 
+// 部屋7（重さで仕分け）：はじめはどれも軽い箱へ。答えは、なら・そうでなく 〜 なら・そうでなければ。
+const ROOM7_START = "\t人形 が 軽い箱 に 運ぶ。\n";
+const ROOM7_ANSWER =
+  "\t米俵の重さ < 10 なら、人形 が 軽い箱 に 運ぶ。\n\tそうでなく 米俵の重さ < 20 なら、人形 が ふつうの箱 に 運ぶ。\n\tそうでなければ、人形 が 重い箱 に 運ぶ。\n";
+
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
@@ -64,6 +69,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "05_ぜんまいの順番.wokoto": { changes: [[ROOM5_START, ROOM5_START + ROOM5_REST]] },
   // 目の前が穴なら跳ぶ、そうでなければ歩く。
   "06_変わる床.wokoto": { changes: [[ROOM6_START, ROOM6_ANSWER]] },
+  // 軽ければ軽い箱、そうでなく 20 より軽ければふつうの箱、そうでなければ重い箱。
+  "07_重さで三つに.wokoto": { changes: [[ROOM7_START, ROOM7_ANSWER]] },
   // 繰り返しの回数を 12 に。
   "03_長い廊下.wokoto": { changes: [[ROOM3_START, ROOM3_START.replace("2回", "12回")]] },
 };
@@ -437,4 +444,37 @@ test("部屋6：跳ぶと、山なりに上がってから2マス先に降りる
   expect(ground - highest).toBeGreaterThan(25);
   expect(game.variables.get("人形の列")).toBe(7);
   expect(game.variables.get("済んだ")).toBe(4);
+});
+
+// 部屋7 を、書き込みを入れ替えて最後まで動かす。
+function weightRun(program: string) {
+  const game = gameOf(STAGES[6].text.replace(ROOM7_START, program));
+  for (let i = 0; i < 2400 && game.variables.get("止まった") !== true && game.variables.get("クリア") !== true; i++) {
+    step(game, { keys: [] });
+  }
+  return game;
+}
+
+test("部屋7：米俵は毎回でたらめな重さで7つ。軽い・ふつう・重い が、1つずつは必ず入る。重さの札が出る", () => {
+  for (let i = 0; i < 30; i++) {
+    const game = gameOf(STAGES[6].text);
+    const weights = game.variables.get("並んだ米俵") as number[];
+    expect(weights.length).toBe(7);
+    expect(weights.some((w) => w < 10)).toBe(true);
+    expect(weights.some((w) => w >= 10 && w < 20)).toBe(true);
+    expect(weights.some((w) => w >= 20)).toBe(true);
+    expect(game.things.filter((thing) => thing.kinds.includes("重さの札")).map((thing) => thing.label)).toEqual(weights.map(String));
+  }
+});
+
+test("部屋7：答えは毎回クリアできる。2つにしか分けないと、合わない箱で止まり、正しい箱を教える", () => {
+  for (let i = 0; i < 10; i++) {
+    expect(weightRun(ROOM7_ANSWER).variables.get("クリア")).toBe(true);
+  }
+  const two = weightRun("\t米俵の重さ < 10 なら、人形 が 軽い箱 に 運ぶ。\n\tそうでなければ、人形 が 重い箱 に 運ぶ。\n");
+  expect(String(two.variables.get("止まったわけ"))).toMatch(/つ目の米俵は重さ 1\d なので、ふつうの箱 に入れます（重い箱 ではありません）。/);
+  expect(Number(two.variables.get("止まった手"))).toBeGreaterThan(0);
+  // 運ばない米俵があれば、止まる。
+  const skip = weightRun("\t米俵の重さ < 10 なら、人形 が 軽い箱 に 運ぶ。\n");
+  expect(String(skip.variables.get("止まったわけ"))).toContain("どの箱にも運んでいません");
 });
