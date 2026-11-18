@@ -44,6 +44,11 @@ const ROOM3_START = "2回 繰り返す：\n\t人形 が 歩く。\n";
 const ROOM4_START = "\t人形 が 左 に 運ぶ。\n";
 const ROOM4_ANSWER = "\t反物の色 = 「赤」 なら、人形 が 左 に 運ぶ。\n\tそうでなければ、人形 が 右 に 運ぶ。\n";
 
+// 部屋5（ぜんまい）：はじめは一を巻くところまで。続きは、二へ行って巻き、三へ行って巻く。
+const ROOM5_START = "3回 繰り返す：\n\t人形 が 歩く。\n人形 が ぜんまい を 巻く。\n";
+const turn = "人形 が ぜんまい を 巻く。\n";
+const ROOM5_REST = "人形 が 上 を 向く。\n" + steps(2) + "人形 が 左 を 向く。\n" + steps(3) + turn + "人形 が 右 を 向く。\n" + steps(3) + turn;
+
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
@@ -51,6 +56,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "02_曲がり角.wokoto": { changes: [["人形 が 下 を 向く。", "人形 が 上 を 向く。"]] },
   // 赤なら左、そうでなければ右。
   "04_色の仕分け.wokoto": { changes: [[ROOM4_START, ROOM4_ANSWER]] },
+  // 一を巻いたら、三の上を通って二へ、それから三へ。
+  "05_ぜんまいの順番.wokoto": { changes: [[ROOM5_START, ROOM5_START + ROOM5_REST]] },
   // 繰り返しの回数を 12 に。
   "03_長い廊下.wokoto": { changes: [[ROOM3_START, ROOM3_START.replace("2回", "12回")]] },
 };
@@ -313,5 +320,36 @@ test("部屋4：「なら」を2つ並べても、色の名前を逆から書い
   for (let i = 0; i < 5; i++) {
     expect(sortRun("\t反物の色 = 「赤」 なら、人形 が 左 に 運ぶ。\n\t反物の色 = 「藍」 なら、人形 が 右 に 運ぶ。\n").variables.get("クリア")).toBe(true);
     expect(sortRun("\t反物の色 != 「藍」 なら、人形 が 左 に 運ぶ。\n\tそうでなければ、人形 が 右 に 運ぶ。\n").variables.get("クリア")).toBe(true);
+  }
+});
+
+// 部屋5 を、書き込みを入れ替えて最後まで動かす。
+function gearRun(program: string) {
+  const game = gameOf(STAGES[4].text.replace(ROOM5_START, program));
+  for (let i = 0; i < 1800 && game.variables.get("止まった") !== true && game.variables.get("クリア") !== true; i++) {
+    step(game, { keys: [] });
+  }
+  return game;
+}
+
+test("部屋5：ぜんまいは 一・二・三 の順。ちがう順・ぜんまいのないマス・2回目は、その手で止まる。巻いたぜんまいは絵が変わる", () => {
+  // 一のあと、近い三を先に巻くと止まる。
+  const nearFirst = gearRun(ROOM5_START + "人形 が 上 を 向く。\n" + steps(2) + turn);
+  expect(nearFirst.variables.get("止まったわけ")).toBe("順番がちがいます。先に、二のぜんまいを巻きます。");
+  expect(nearFirst.variables.get("済んだ")).toBe(8);
+  const noGear = gearRun(steps(1) + turn);
+  expect(String(noGear.variables.get("止まったわけ"))).toContain("ここにはぜんまいがありません");
+  const twice = gearRun(ROOM5_START + turn);
+  expect(twice.variables.get("止まったわけ")).toBe("このぜんまいは、もう巻いてあります。");
+  // 一を巻いただけではクリアではなく、一のぜんまいの絵が変わる。
+  const first = gearRun(ROOM5_START);
+  expect(first.variables.get("クリア")).toBe(false);
+  expect(first.variables.get("巻いた数")).toBe(1);
+  expect(first.things.filter((thing) => thing.kinds.includes("ぜんまい")).map((thing) => thing.image)).toEqual(["ぜんまい_二.png", "ぜんまい_三.png", "ぜんまい_一_巻いた.png"]);
+});
+
+test("ぜんまいのない部屋（1〜4）には、ぜんまいの仕組みが入らない", () => {
+  for (const stage of STAGES.slice(0, 4)) {
+    expect(stage.text, stage.file).not.toContain("ぜんまいを巻く");
   }
 });
