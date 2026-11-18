@@ -34,7 +34,13 @@ function createWindow() {
     }
     return { action: "deny" };
   });
-  mainWindow.loadFile(path.join(here, "..", "dist", "index.html"));
+  // 開発用（npm run app:dev）なら、Vite の開発サーバーを開く（保存すると画面が更新される）。
+  const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devServerUrl) {
+    void mainWindow.loadURL(devServerUrl);
+  } else {
+    mainWindow.loadFile(path.join(here, "..", "dist", "index.html"));
+  }
   mainWindow.on("closed", () => {
     mainWindow = null;
   });

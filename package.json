@@ -9,6 +9,7 @@
     "typecheck": "tsc && tsc -p electron --noEmit",
     "test": "vitest run --passWithNoTests",
     "app": "npm run build && tsc -p electron && electron .",
+    "app:dev": "tsc -p electron && node scripts/dev-app.mjs",
     "dist": "npm run build && tsc -p electron && electron-builder --win",
     "release": "npm run dist && node scripts/publish.mjs",
     "web": "npm run build && gh-pages -d dist --nojekyll -m \"Web 版を更新する\""
