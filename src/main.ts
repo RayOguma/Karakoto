@@ -12,6 +12,7 @@ import {
   parse,
   readSettings,
   render,
+  setTextStyle,
   type Settings,
   STEP_SECONDS,
   step,
@@ -23,6 +24,11 @@ import { forbiddenNames } from "./regions";
 import { handleSounds, imageOf, setVolume, stopAllSounds } from "./media";
 import { clearSave, emptySave, loadSave, rememberText, stageText, writeSave } from "./save";
 import { chosenStage, MENU_TEXT, openedPages, PAGE_SIZE, pageCount, playable, SETTINGS_TEXT, STAGES } from "./stages";
+
+// ---- 字体 ----
+// ゲームの画面の字は、本文と同じ Zen 角ゴシック。太字にせず、縁も付けない（墨の地に生成りの字で、すっきり見せる）。
+// 字体のファイルは public/fonts/ にあり、index.html の @font-face で読む。
+setTextStyle({ family: '"Zen Kaku Gothic New", sans-serif', bold: false, outline: false });
 
 // ---- セーブ ----
 // 進み・ステージごとに書き換えた文・設定の文を、このブラウザ（localStorage）に自動で残す。設定の画面からも残せて、消せる。
@@ -54,6 +60,14 @@ const menuButton = document.querySelector<HTMLButtonElement>("#menu")!;
 const nextButton = document.querySelector<HTMLButtonElement>("#next")!;
 const ctx = canvas.getContext("2d")!;
 
+// 小さい絵（ドット絵。人形・床・米俵など）は、にじませずに1ドットを四角のまま拡大する。
+// 大きい絵（タイトルの文字・ボタン・札。4倍の細かさで描いてある）は、なめらかに縮める。
+const drawPicture = ctx.drawImage.bind(ctx) as (...args: unknown[]) => void;
+ctx.drawImage = ((picture: CanvasImageSource & { width: number; height: number }, ...rest: unknown[]) => {
+  ctx.imageSmoothingEnabled = picture.width > 128 || picture.height > 128;
+  drawPicture(picture, ...rest);
+}) as typeof ctx.drawImage;
+
 // ---- 設定（見た目と音の大きさ） ----
 // 設定の文（ゲーム/画面/設定.wokoto）を、つなぎの設定と同じく をこと で読む。色は、つなぎのテーマと同じ CSS の変数。
 
@@ -64,9 +78,42 @@ let settingsText = save.settings ?? SETTINGS_TEXT;
 // 設定の画面を開いている間は、ゲームを止める。
 let settingsOpen = false;
 
+// からこと の色（墨の地・生成りの字・金茶の線・朱）。テーマが「夜」（はじめのテーマ）のときは、窓の色をこれにする。
+// ほかのテーマを選んだときは、そのテーマの色のまま。役割の色（文の色分け）は、どのテーマでもテーマのまま。
+const SUMI: Record<string, string> = {
+  "--ui-ground": "#0f0d0b",
+  "--ui-panel": "#16120f",
+  "--ui-panel-2": "#120f0d",
+  "--ui-raised": "#1f1a16",
+  "--ui-input": "#1a1612",
+  "--ui-hover": "#241e19",
+  "--ui-border": "#2b241e",
+  "--ui-border-strong": "#4a3e30",
+  "--ui-text": "#ece3d0",
+  "--ui-text-muted": "#a69a86",
+  "--ui-text-faint": "#7a6f60",
+  "--ui-accent": "#16120f",
+  "--ui-selected": "#3a2e22",
+  "--ui-highlight": "#c9a86a",
+  "--ui-field": "#e0b860",
+  "--ui-field-bg": "#2a2418",
+  "--ui-error": "#e0705e",
+  "--ui-tint": "rgba(236, 227, 208, 0.08)",
+  "--editor-background": "#16120f",
+  "--editor-active-line": "#1e1915",
+  "--editor-caret": "#ece3d0",
+  "--editor-gutter": "#5e5448",
+  "--editor-comment": "#7d7466",
+};
+
 function applySettings(settings: Settings) {
   for (const [name, value] of Object.entries(cssVariables(settings))) {
     document.documentElement.style.setProperty(name, value);
+  }
+  if (settings.theme === "夜") {
+    for (const [name, value] of Object.entries(SUMI)) {
+      document.documentElement.style.setProperty(name, value);
+    }
   }
   setVolume(settings.musicVolume / 100, settings.soundVolume / 100);
 }
@@ -148,7 +195,7 @@ document.querySelector("#save-now")!.addEventListener("click", () => {
 // 全部ひらく：前のステージをクリアしていなくても、どのステージでも遊べるようにする（発表のときなど）。もう一度押すと戻す。
 const unlockButton = document.querySelector<HTMLButtonElement>("#unlock-all")!;
 function showUnlock() {
-  unlockButton.textContent = save.unlockAll ? "🔒 順番にひらく" : "🔓 全部ひらく";
+  unlockButton.textContent = save.unlockAll ? "順番にひらく" : "全部ひらく";
 }
 showUnlock();
 unlockButton.addEventListener("click", () => {
@@ -242,14 +289,14 @@ function showProblem(text: string, error: unknown, lead?: string) {
     problems.append(li);
   }
   problems.hidden = false;
-  statusProblems.textContent = `✖ 問題 ${items.length}`;
+  statusProblems.textContent = `問題 ${items.length}`;
   statusProblems.classList.add("bad");
 }
 
 function clearProblems() {
   problems.hidden = true;
   problems.replaceChildren();
-  statusProblems.textContent = "✔ 問題なし";
+  statusProblems.textContent = "問題なし";
   statusProblems.classList.remove("bad");
 }
 
@@ -313,7 +360,7 @@ function openStage(index: number) {
   fileName.textContent = stage.file;
   statusStage.textContent = `部屋 ${index + 1} / ${STAGES.length}：${stage.title}`;
   tab.classList.toggle("changed", text !== stage.text);
-  nextButton.textContent = index + 1 < STAGES.length ? "つぎの部屋へ ▶" : "メニューへ ▶";
+  nextButton.textContent = index + 1 < STAGES.length ? "つぎの部屋へ" : "メニューへ";
   mode = "ステージ";
   document.body.classList.remove("menu");
   window.clearTimeout(timer);
@@ -395,7 +442,7 @@ function showTutorialPage(at: number) {
   tutorialPages.forEach((page, i) => (page.hidden = i !== at));
   tutorialPage.textContent = `${at + 1} / ${tutorialPages.length}`;
   tutorialBack.hidden = at === 0;
-  tutorialNext.textContent = at + 1 < tutorialPages.length ? "つぎへ ▶" : "はじめる ▶";
+  tutorialNext.textContent = at + 1 < tutorialPages.length ? "つぎへ" : "はじめる";
 }
 
 function openTutorial() {
@@ -668,8 +715,6 @@ function frame(now: number) {
   if (game) {
     fitScreen(game);
     ctx.setTransform(drawScale, 0, 0, drawScale, 0, 0);
-    // ドット絵は、拡大してもにじませない（1ドットを四角のまま大きくする）。
-    ctx.imageSmoothingEnabled = false;
     render(ctx, game, { selected: null, linked: [], selectedText: null, linkedTexts: [], editing: null, pointer: null }, false, imageOf);
   }
   requestAnimationFrame(frame);

@@ -139,11 +139,11 @@ const theme = EditorView.theme({
   ".nk-amount": { color: "var(--role-amount)" },
   ".nk-action": { color: "var(--role-action)" },
   ".nk-condition": { fontWeight: "bold", backgroundColor: "var(--ui-tint)", borderRadius: "3px" },
-  ".nk-comment": { color: "var(--editor-comment)", fontStyle: "italic" },
+  ".nk-comment": { color: "var(--editor-comment)" },
   ".nk-folded": {
     marginLeft: "10px",
     padding: "0 8px",
-    borderRadius: "999px",
+    borderRadius: "2px",
     fontSize: "0.85em",
     color: "var(--ui-text-muted)",
     backgroundColor: "var(--ui-hover)",
@@ -158,7 +158,7 @@ class PenMarker extends GutterMarker {
   toDOM() {
     const span = document.createElement("span");
     span.className = "nk-pen";
-    span.textContent = "✏";
+    span.textContent = "✎";
     return span;
   }
 }
@@ -192,7 +192,7 @@ const folding = codeFolding({
   placeholderDOM(_view, onclick, lines: number) {
     const tag = document.createElement("span");
     tag.className = "nk-folded";
-    tag.textContent = `🔒 ${lines}行`;
+    tag.textContent = `${lines}行`;
     tag.title = "押すと開く（書き換えられない行）";
     tag.onclick = onclick;
     return tag;
