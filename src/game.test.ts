@@ -37,6 +37,8 @@ const steps = (n: number) => "人形 が 歩く。\n".repeat(n);
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
+  // 4歩で角に着いたら、上を向いてから3歩。
+  "02_曲がり角.wokoto": { changes: [[steps(7), steps(4) + "人形 が 上 を 向く。\n" + steps(3)]] },
 };
 
 const apply = (text: string, changes: [string, string][]) => changes.reduce((done, [before, after]) => done.replace(before, after), text);
@@ -202,4 +204,16 @@ test("メニュー：せっていの下の小さいボタンで、教科書と�
   expect(game.variables.get("教科書を開く")).toBe(true);
   step(game, { keys: [], clicks: [{ x: 404 + 48, y: 450 - 56 - 13 }] });
   expect(game.variables.get("言葉を開く")).toBe(true);
+});
+
+test("部屋2：向いた方へ歩き、上を向くと背中の絵になる。右・左・上・下 でない向きは教える", () => {
+  const stage = STAGES[1];
+  const turned = stage.text.replace(steps(7), steps(4) + "人形 が 上 を 向く。\n" + steps(1));
+  const game = gameOf(turned);
+  for (let i = 0; i < 600; i++) step(game, { keys: [] });
+  expect(game.variables.get("人形の向き")).toBe("上");
+  expect(game.variables.get("人形の段")).toBe(5);
+  expect(game.things.find((thing) => thing.kinds.includes("人形"))!.image).toBe("人形_後ろ.png");
+  const wrong = gameOf(stage.text.replace(steps(7), "人形 が 真ん中 を 向く。\n"));
+  expect(wrong.texts.map((text) => text.text)).toContain("人形が向けるのは、右・左・上・下 だけ");
 });
