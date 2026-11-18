@@ -413,3 +413,28 @@ test("部屋6：目の前は、読んだ手のとおりに動いたあとの、�
   // 穴に歩いて落ちる手のあとは、予定を進めない（前は穴のまま）。
   expect(seen(walk + walk + walk + walk)).toBe("穴");
 });
+
+test("部屋6：跳ぶと、山なりに上がってから2マス先に降りる（跳んでいる間は次の手を始めない）", () => {
+  const room = STAGES[5].text.replace("「#人..？.？..？.？..俵#」", "「#人..穴.穴..穴.穴..俵#」");
+  const game = gameOf(room.replace(ROOM6_START, "人形 が 歩く。\n人形 が 歩く。\n人形 が 跳ぶ。\n人形 が 歩く。\n"));
+  const doll = () => game.things.find((thing) => thing.kinds.includes("人形"))!;
+  let ground = 0;
+  let highest = Infinity;
+  let sawJump = false;
+  for (let i = 0; i < 600; i++) {
+    step(game, { keys: [] });
+    if (game.variables.get("跳んでいる") === true) {
+      sawJump = true;
+      highest = Math.min(highest, doll().y);
+      // 跳んでいる間は、4手目（歩く）を始めない。
+      expect(game.variables.get("済んだ")).toBe(3);
+    } else if (!sawJump) {
+      ground = doll().y;
+    }
+  }
+  expect(sawJump).toBe(true);
+  // 画面の中の縦は、下が大きい。いちばん高いところは、地面より 25 以上上。
+  expect(ground - highest).toBeGreaterThan(25);
+  expect(game.variables.get("人形の列")).toBe(7);
+  expect(game.variables.get("済んだ")).toBe(4);
+});
