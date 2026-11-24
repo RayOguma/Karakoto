@@ -107,13 +107,24 @@ export const FORBIDDEN_NAMES = ["クリア", "米俵", "手順", "地図", "済�
   // 穴の部屋（予定の場所を書き換えると、目の前がうそになるため。「目の前」は読むので書ける）
   "予定の列", "予定の段", "予定の向き", "予定で止まった", "予定を進める", "目の前を見る", "前の列", "前の段", "前の字", "落ちる", "一跳び",
   // 重さで仕分ける部屋（「米俵の重さ」と、箱の名前は書ける）
-  "並んだ米俵", "何個目", "手の米俵", "入れた個数", "俵の数", "重さの札", "米俵を持たせる", "合う箱を調べる", "箱の名札たち", "箱の列たち"];
+  "並んだ米俵", "何個目", "手の米俵", "入れた個数", "俵の数", "重さの札", "米俵を持たせる", "合う箱を調べる", "箱の名札たち", "箱の列たち",
+  // 箱に詰める部屋（詰めた数や箱の中の数を書き換えると、数えずにクリアできてしまうため）
+  "置き場", "置き場の数", "詰め場の列", "詰め場の段", "詰め場の横", "詰め場の縦", "済の列たち", "今の箱", "今の箱の反物", "箱の中の本数", "替えた数",
+  "色たち", "詰めた本数", "一手", "箱を送る", "次の手を読む", "箱に詰める", "送る横", "送る本", "送る本の番号", "箱の数", "持たせる本", "入れる本"];
+
+// 部屋ごとに、書けない名前のうちで書いてよいもの。部屋の文の「# 書ける名前：反物、箱」の行で決める。
+// 箱に詰める部屋は「人形 が 反物 を 詰める。」「人形 が 箱 を 替える。」と書くので、反物 と 箱 を書ける。
+export function allowedNames(text: string): string[] {
+  const found = /^#\s*書ける名前[：:]\s*(.+)$/m.exec(text);
+  return found ? found[1].split(/[、,]/).map((name) => name.trim()).filter((name) => name !== "") : [];
+}
 
 // 変えられるところに書いた、書けない名前を探す。tokens は をこと の部品（tokenize の結果）。
 export function forbiddenNames(text: string, tokens: { kind: string; text: string; start: number; end: number }[]): { name: string; start: number; end: number }[] {
   const regions = findRegions(text);
+  const allowed = allowedNames(text);
   return tokens
-    .filter((token) => token.kind === "語" && FORBIDDEN_NAMES.includes(token.text) && insideRegion(regions, token.start, token.end))
+    .filter((token) => token.kind === "語" && FORBIDDEN_NAMES.includes(token.text) && !allowed.includes(token.text) && insideRegion(regions, token.start, token.end))
     .map((token) => ({ name: token.text, start: token.start, end: token.end }));
 }
 

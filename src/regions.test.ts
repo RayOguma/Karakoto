@@ -82,3 +82,10 @@ test("どのステージも、書き換える前は「クリア」が変えら�
     expect(forbiddenNames(stage.text, tokenize(stage.text)), stage.file).toEqual([]);
   }
 });
+
+test("「# 書ける名前：」の行がある部屋だけ、その名前を変えられるところに書ける", () => {
+  const body = ["# ▼ 変えられる", "人形 が 反物 を 詰める。", "人形 が 箱 を 替える。", "詰めた本数 を 0 に する。", "# ▲ ここまで"].join("\n");
+  expect(forbiddenNames(body, tokenize(body)).map((each) => each.name)).toEqual(["反物", "箱", "詰めた本数"]);
+  const allowed = "# 書ける名前：反物、箱\n" + body;
+  expect(forbiddenNames(allowed, tokenize(allowed)).map((each) => each.name)).toEqual(["詰めた本数"]);
+});
