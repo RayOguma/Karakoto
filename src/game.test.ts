@@ -58,6 +58,16 @@ const ROOM7_START = "\t人形 が 軽い箱 に 運ぶ。\n";
 const ROOM7_ANSWER =
   "\t米俵の重さ < 10 なら、人形 が 軽い箱 に 運ぶ。\n\tそうでなく 米俵の重さ < 20 なら、人形 が ふつうの箱 に 運ぶ。\n\tそうでなければ、人形 が 重い箱 に 運ぶ。\n";
 
+// 部屋8（箱に詰める）：書き込めるところが2つ（繰り返しの前と中）。はじめは前が空で、中は詰めるだけ。
+// 答えは、前で 入れた数 を 0 にし、中で 3 なら箱を替えて 0 に戻す。中だけ変えると名前がまだない間違いになるので、まとめて1つの書き換えにする。
+const ROOM8_LOOP = "並んだ反物 を 1つずつ 反物の色 に 入れて 繰り返す：\n\t# ▼ 変えられる\n";
+const room8 = (before: string, inside: string) => "# ▼ 変えられる\n" + before + "# ▲ ここまで\n" + ROOM8_LOOP + inside;
+const ROOM8_START = room8("", "\t人形 が 反物 を 詰める。\n");
+const ROOM8_ANSWER = room8(
+  "入れた数 を 0 に する。\n",
+  "\t入れた数 = 3 なら：\n\t\t人形 が 箱 を 替える。\n\t\t入れた数 を 0 に する。\n\t人形 が 反物 を 詰める。\n\t入れた数 を 入れた数 + 1 に する。\n",
+);
+
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
@@ -71,6 +81,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "06_変わる床.wokoto": { changes: [[ROOM6_START, ROOM6_ANSWER]] },
   // 軽ければ軽い箱、そうでなく 20 より軽ければふつうの箱、そうでなければ重い箱。
   "07_重さで三つに.wokoto": { changes: [[ROOM7_START, ROOM7_ANSWER]] },
+  // はじめに 入れた数 を 0 にし、3本入ったら箱を替えて 0 に戻す。
+  "08_数えて詰める.wokoto": { changes: [[ROOM8_START, ROOM8_ANSWER]] },
   // 繰り返しの回数を 12 に。
   "03_長い廊下.wokoto": { changes: [[ROOM3_START, ROOM3_START.replace("2回", "12回")]] },
 };
@@ -477,4 +489,49 @@ test("部屋7：答えは毎回クリアできる。2つにしか分けないと
   // 運ばない米俵があれば、止まる。
   const skip = weightRun("\t米俵の重さ < 10 なら、人形 が 軽い箱 に 運ぶ。\n");
   expect(String(skip.variables.get("止まったわけ"))).toContain("どの箱にも運んでいません");
+});
+
+// 部屋8 を、書き込みを入れ替えて最後まで動かす。
+function packRun(program: string) {
+  const game = gameOf(STAGES[7].text.replace(ROOM8_START, program));
+  for (let i = 0; i < 2400 && game.variables.get("止まった") !== true && game.variables.get("クリア") !== true; i++) {
+    step(game, { keys: [] });
+  }
+  return game;
+}
+
+test("部屋8：反物は毎回でたらめに 7〜11本。はじめの箱が1つある", () => {
+  const counts = new Set<number>();
+  for (let i = 0; i < 40; i++) {
+    const game = gameOf(STAGES[7].text);
+    const count = Number(game.variables.get("本数"));
+    expect(count).toBeGreaterThanOrEqual(7);
+    expect(count).toBeLessThanOrEqual(11);
+    counts.add(count);
+    expect(game.things.filter((thing) => thing.kinds.includes("反物"))).toHaveLength(count);
+    expect(game.things.filter((thing) => thing.kinds.includes("箱"))).toHaveLength(1);
+  }
+  expect(counts.size).toBeGreaterThan(2);
+});
+
+test("部屋8：答えは毎回クリアでき、箱は3本ずつで替えている", () => {
+  for (let i = 0; i < 10; i++) {
+    const game = packRun(ROOM8_ANSWER);
+    expect(game.variables.get("クリア")).toBe(true);
+    const count = Number(game.variables.get("本数"));
+    expect(game.variables.get("替えた数")).toBe(Math.ceil(count / 3) - 1);
+    expect(game.things.filter((thing) => thing.kinds.includes("箱"))).toHaveLength(Math.ceil(count / 3));
+  }
+});
+
+test("部屋8：数えずに詰めると4本目であふれ、0 に戻さないと7本目であふれ、いっぱいでない箱を替えると止まる", () => {
+  const start = packRun(ROOM8_START);
+  expect(String(start.variables.get("止まったわけ"))).toBe("箱には3本までしか入りません。4本目を詰める前に、箱を替えます。");
+  expect(Number(start.variables.get("止まった手"))).toBe(4);
+  // お手本の書き方（0 に戻さない）：2つ目の箱は替えられず、7本目であふれる。
+  const noReset = packRun(room8("入れた数 を 0 に する。\n", "\t人形 が 反物 を 詰める。\n\t入れた数 を 入れた数 + 1 に する。\n\t入れた数 = 3 なら、人形 が 箱 を 替える。\n"));
+  expect(String(noReset.variables.get("止まったわけ"))).toContain("7本目を詰める前に");
+  const early = packRun(room8("", "\t人形 が 反物 を 詰める。\n\t人形 が 箱 を 替える。\n"));
+  expect(String(early.variables.get("止まったわけ"))).toBe("箱がまだいっぱいではありません（今は1本）。箱を替えるのは、3本詰めてからです。");
+  expect(Number(early.variables.get("止まった手"))).toBe(2);
 });
