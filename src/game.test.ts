@@ -92,6 +92,42 @@ const ROOM10_ANSWER = "（答えは下）\n" + ROOM10_ANSWER_CODE + "# ";
 const room10 = () => STAGES.find((stage) => stage.file === "10_からくり迷路.wokoto")!.text;
 const MAZE_FRAMES = 4000;
 
+// 部屋11〜15（言語に慣れるための部屋。2026-11-30）。
+const UNTIL_WALL = "目の前 が 「壁」 でない の 間 繰り返す：\n\t人形 が 歩く。\n";
+const ROOM11_START = "4回 繰り返す：\n\t人形 が 歩く。\n人形 が 右 に 曲がる。\n2回 繰り返す：\n\t人形 が 歩く。\n";
+const ROOM11_ANSWER = UNTIL_WALL + "人形 が 右 に 曲がる。\n" + UNTIL_WALL;
+const ROOM12_START = "\t人形 が 偶数の箱 に 運ぶ。\n";
+const ROOM12_ANSWER = "\t米俵の番号 % 2 = 0 なら、人形 が 偶数の箱 に 運ぶ。\n\tそうでなければ、人形 が 奇数の箱 に 運ぶ。\n";
+const ROOM13_START = "\t反物の色 = 「赤」 なら、人形 が 左 に 運ぶ。\n";
+const ROOM13_ANSWER = "\t反物の色 = 「赤」 または 反物の色 = 「藍」 なら、人形 が 左 に 運ぶ。\n";
+const ROOM14_START = "6回 繰り返す：\n\t人形 が 歩く。\n人形 が 右 に 曲がる。\n2回 繰り返す：\n\t人形 が 歩く。\n";
+const ROOM14_ANSWER =
+  "距離 だけ まっすぐ行く とは：\n\t距離 回 繰り返す：\n\t\t人形 が 歩く。\n" +
+  [
+    "6 だけ まっすぐ行く。",
+    "人形 が 右 に 曲がる。",
+    "2 だけ まっすぐ行く。",
+    "人形 が 左 に 曲がる。",
+    "3 だけ まっすぐ行く。",
+    "人形 が 左 に 曲がる。",
+    "2 だけ まっすぐ行く。",
+    "人形 が 右 に 曲がる。",
+    "2 だけ まっすぐ行く。",
+    "人形 が 右 に 曲がる。",
+    "4 だけ まっすぐ行く。",
+    "人形 が 右 に 曲がる。",
+    "3 だけ まっすぐ行く。",
+  ]
+    .map((line) => line + "\n")
+    .join("");
+// 関数を使わずに、繰り返しで書いた形（20行。動くが、16行に入らない）。
+const ROOM14_LOOPS = [6, 2, 3, 2, 2, 4, 3]
+  .map((n, i) => `${n}回 繰り返す：\n\t人形 が 歩く。\n` + (i < 6 ? `人形 が ${["右", "左", "左", "右", "右", "右"][i]} に 曲がる。\n` : ""))
+  .join("");
+const ROOM15_START = "人形 が 巻物 の 1番目 を 向く。\n人形 が 歩く。\n";
+const ROOM15_ANSWER = "巻物 を 1つずつ 方角 に 入れて 繰り返す：\n\t人形 が 方角 を 向く。\n\t人形 が 歩く。\n";
+const stageText = (file: string) => STAGES.find((stage) => stage.file === file)!.text;
+
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
@@ -111,6 +147,16 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "03_長い廊下.wokoto": { changes: [[ROOM3_START, ROOM3_START.replace("2回", "12回")]] },
   // よける8行を「柱をよける」にまとめ、柱の間を歩く。
   "09_同じ形の柱.wokoto": { changes: [[ROOM9_START, ROOM9_ANSWER]] },
+  // 壁まで歩いて、右に曲がって、また壁まで。
+  "11_曲がった廊下.wokoto": { changes: [[ROOM11_START, ROOM11_ANSWER]] },
+  // 番号を 2 で割った余りが 0 なら偶数の箱、そうでなければ奇数の箱。
+  "12_偶数と奇数.wokoto": { changes: [[ROOM12_START, ROOM12_ANSWER]] },
+  // 赤 または 藍 なら左。
+  "13_染めた反物.wokoto": { changes: [[ROOM13_START, ROOM13_ANSWER]] },
+  // 長さを渡す関数を作って、まっすぐ と 曲がる を交互に。
+  "14_長さを渡す.wokoto": { changes: [[ROOM14_START, ROOM14_ANSWER]] },
+  // 巻物の中身を1つずつ向いて、1歩ずつ。
+  "15_巻物の道順.wokoto": { changes: [[ROOM15_START, ROOM15_ANSWER]] },
   // 右手法：右に曲がってみて、壁なら左へ回り、1歩歩く。着くまで。
   "10_からくり迷路.wokoto": { changes: [[ROOM10_START, ROOM10_START + ROOM10_ANSWER]], timeout: 60000 },
 };
@@ -368,6 +414,62 @@ test("部屋10：曲がるだけで着かない書き込みは、300手で止ま
   for (let i = 0; i < MAZE_FRAMES; i++) step(game, { keys: [] });
   expect(game.variables.get("止まった")).toBe(true);
   expect(String(game.variables.get("止まったわけ"))).toContain("300 手");
+});
+
+test("部屋11・12・13・15：毎回変わる部屋は、答えなら何回でもクリアでき、はじめの書き込みではクリアできない", () => {
+  const rooms: [string, string, string][] = [
+    ["11_曲がった廊下.wokoto", ROOM11_START, ROOM11_ANSWER],
+    ["12_偶数と奇数.wokoto", ROOM12_START, ROOM12_ANSWER],
+    ["13_染めた反物.wokoto", ROOM13_START, ROOM13_ANSWER],
+    ["15_巻物の道順.wokoto", ROOM15_START, ROOM15_ANSWER],
+  ];
+  for (const [file, start, answer] of rooms) {
+    const text = stageText(file);
+    for (let i = 0; i < 6; i++) {
+      expect(cleared(text), `${file} はじめ ${i + 1}回目`).toBe(false);
+      expect(cleared(text.replace(start, answer)), `${file} 答え ${i + 1}回目`).toBe(true);
+    }
+  }
+}, 120000);
+
+test("部屋11：廊下は毎回 L 字で、人形は左上、米俵は曲がった先の終わり", () => {
+  for (let i = 0; i < 10; i++) {
+    const game = gameOf(stageText("11_曲がった廊下.wokoto"));
+    const rows = game.variables.get("地図") as string[];
+    const across = game.variables.get("横の長さ") as number;
+    const down = game.variables.get("縦の長さ") as number;
+    expect([...rows[2]][1]).toBe("人");
+    expect([...rows[2 + down]][across]).toBe("俵");
+    // 床（人・俵を含む）のマスは、横の長さ + 縦の長さ だけ
+    const floor = rows.join("").split("").filter((mark) => mark !== "#").length;
+    expect(floor).toBe(across + down);
+  }
+});
+
+test("部屋15：巻物は右と下だけで、そのとおりに進むと米俵に着く", () => {
+  for (let i = 0; i < 10; i++) {
+    const game = gameOf(stageText("15_巻物の道順.wokoto"));
+    const rows = game.variables.get("地図") as string[];
+    const scroll = game.variables.get("巻物") as string[];
+    expect(scroll.filter((step) => step === "右")).toHaveLength(9);
+    expect(scroll.filter((step) => step === "下")).toHaveLength(3);
+    let [col, row] = [1, 2];
+    for (const step of scroll) {
+      if (step === "右") col += 1;
+      else row += 1;
+      expect([...rows[row]][col], `${step} の先`).not.toBe("#");
+    }
+    expect([...rows[row]][col]).toBe("俵");
+  }
+});
+
+test("部屋14：関数を使えば 16 行に入り、繰り返しだけで書くと、動くが 16 行に入らない", () => {
+  const room = stageText("14_長さを渡す.wokoto");
+  expect(lineLimit(room)).toBe(16);
+  expect(writtenLines(room.replace(ROOM14_START, ROOM14_ANSWER)).count).toBe(16);
+  const loops = room.replace(ROOM14_START, ROOM14_LOOPS);
+  expect(writtenLines(loops).count).toBe(20);
+  expect(cleared(loops)).toBe(true);
 });
 
 test("お手本：どの部屋にもお手本があり、仮のステージはお手本の書き込みどおりに動いて米俵を拾う", () => {
