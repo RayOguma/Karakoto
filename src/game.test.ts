@@ -73,6 +73,16 @@ const ROOM8_ANSWER = room8(
   "\t入れた数 = 3 なら：\n\t\t人形 が 箱 を 替える。\n\t\t入れた数 を 0 に する。\n\t人形 が 反物 を 詰める。\n\t入れた数 を 入れた数 + 1 に する。\n",
 );
 
+// 部屋9（同じ形の柱）：はじめは1本目の柱をよけるところまで。答えは、よける8行を関数にまとめる。
+const DODGE = ["上 を 向く", "歩く", "右 を 向く", "歩く", "歩く", "下 を 向く", "歩く", "右 を 向く"].map((act) => `人形 が ${act}。\n`).join("");
+const ROOM9_START = "人形 が 歩く。\n" + DODGE;
+const ROOM9_ANSWER =
+  "柱をよける とは：\n" +
+  DODGE.replace(/^/gm, "\t").replace(/\t$/, "") +
+  "人形 が 歩く。\n柱をよける。\n2回 繰り返す：\n\t人形 が 歩く。\n柱をよける。\n3回 繰り返す：\n\t人形 が 歩く。\n柱をよける。\n人形 が 歩く。\n";
+// 関数を使わずに、3本とも書いた形（31行。動くが、20行に入らない）。
+const ROOM9_FLAT = ROOM9_START + steps(2) + DODGE + steps(3) + DODGE + steps(1);
+
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
 const answers: Record<string, { changes: [string, string][]; timeout?: number }> = {
   "01_一歩ずつ.wokoto": { changes: [[TWO_STEPS, steps(6)]] },
@@ -90,6 +100,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "08_数えて詰める.wokoto": { changes: [[ROOM8_START, ROOM8_ANSWER]] },
   // 繰り返しの回数を 12 に。
   "03_長い廊下.wokoto": { changes: [[ROOM3_START, ROOM3_START.replace("2回", "12回")]] },
+  // よける8行を「柱をよける」にまとめ、柱の間を歩く。
+  "09_同じ形の柱.wokoto": { changes: [[ROOM9_START, ROOM9_ANSWER]] },
 };
 
 const apply = (text: string, changes: [string, string][]) => changes.reduce((done, [before, after]) => done.replace(before, after), text);
@@ -294,6 +306,16 @@ test("書き込める行の数：部屋3 は 3 行まで。空の行・コメン
   expect(writtenLines(room).count).toBe(2);
   expect(writtenLines(room.replace(ROOM3_START, steps(12))).count).toBe(12);
   expect(writtenLines(room.replace(ROOM3_START, "# メモ\n\n12回 繰り返す：\n\t人形 が 歩く。\n")).count).toBe(2);
+});
+
+test("部屋9：関数を使えば 20 行に入り、使わずに3本とも書くと、動くが 20 行に入らない", () => {
+  const room = STAGES.find((stage) => stage.file === "09_同じ形の柱.wokoto")!.text;
+  expect(lineLimit(room)).toBe(20);
+  expect(writtenLines(room).count).toBe(9);
+  expect(writtenLines(room.replace(ROOM9_START, ROOM9_ANSWER)).count).toBe(18);
+  const flat = room.replace(ROOM9_START, ROOM9_FLAT);
+  expect(writtenLines(flat).count).toBe(31);
+  expect(cleared(flat)).toBe(true);
 });
 
 test("お手本：どの部屋にもお手本があり、仮のステージはお手本の書き込みどおりに動いて米俵を拾う", () => {
