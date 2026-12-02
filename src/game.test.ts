@@ -163,6 +163,9 @@ const ROOM27_BEFORE = "# はじめに1回だけ動く（米俵を見て回る前
 const ROOM27_INSIDE = "\t人形 が この箱 の 「米」 + 「俵」 を 札 に 書き入れる。\n";
 const ROOM27_COUNT =
   "入れ物 から 米を数える とは：\n\t米の数 を 入れ物 の 「米」 に する。\n\t入れ物 の 「中の箱」 を 1つずつ 小箱 に 入れて 繰り返す：\n\t\t米の数 を 米の数 + (小箱 から 米を数える) に する。\n\t米の数 を 返す。\n";
+const ROOM30_START = "人形 が 暗号 の 1文字目 を 向く。\n人形 が 歩く。\n";
+const ROOM30_ANSWER =
+  "(暗号 を 「、」 で 区切る) を 1つずつ 一枚 に 入れて 繰り返す：\n\t人形 が 一枚 の 1文字目 を 向く。\n\t試す：\n\t\t(一枚 の 2文字目 を 数 に 変える) 回 繰り返す：\n\t\t\t人形 が 歩く。\n\tうまくいかなかったら：\n\t\t目の前 が 「壁」 でない の 間 繰り返す：\n\t\t\t人形 が 歩く。\n";
 const stageText = (file: string) => STAGES.find((stage) => stage.file === file)!.text;
 
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
@@ -223,6 +226,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
       [ROOM27_INSIDE, "\t人形 が (この箱 から 米を数える) + 「俵」 を 札 に 書き入れる。\n"],
     ],
   },
+  // 読める数はその数だけ、読めない（？）ときは壁まで歩く。
+  "30_最後の蔵.wokoto": { changes: [[ROOM30_START, ROOM30_ANSWER]] },
   // 右手法：右に曲がってみて、壁なら左へ回り、1歩歩く。着くまで。
   "10_からくり迷路.wokoto": { changes: [[ROOM10_START, ROOM10_START + ROOM10_ANSWER]], timeout: 60000 },
 };
@@ -276,6 +281,8 @@ const starAnswers: Record<string, [string, string][]> = {
   "11_曲がった廊下.wokoto": [[ROOM11_START, "2回 繰り返す：\n" + indent(UNTIL_WALL) + "\t人形 が 右 に 曲がる。\n"]],
   // 次の回へ飛ばさずに、傷物でないときだけ書き足す（3行）。
   "19_帳面に付ける.wokoto": [[ROOM19_START, "\t傷物 = 偽 なら、帳面 に 米俵の重さ を 入れる。\n"]],
+  // 数を読まずに、どの札も壁まで歩く（曲がり角の先は必ず壁）。
+  "30_最後の蔵.wokoto": [[ROOM30_START, "(暗号 を 「、」 で 区切る) を 1つずつ 一枚 に 入れて 繰り返す：\n\t人形 が 一枚 の 1文字目 を 向く。\n\t目の前 が 「壁」 でない の 間 繰り返す：\n\t\t人形 が 歩く。\n"]],
   // 歩く長さと曲がる向きの、2つを渡す関数。
   "14_長さを渡す.wokoto": [
     [
