@@ -22,7 +22,7 @@ import { CHAPTERS, type Chapter, chapterOfLink, renderChapter } from "./book";
 import { createCodeEditor } from "./editor";
 import { createLessonPlayer, dollVerbsOf, LESSONS } from "./lesson";
 import { lineOf, problemsOf } from "./problems";
-import { forbiddenNames, lineLimit, writtenLines } from "./regions";
+import { forbiddenNames, lineLimit, starLines, writtenLines } from "./regions";
 import { handleSounds, imageOf, setVolume, stopAllSounds } from "./media";
 import { clearSave, emptySave, loadSave, rememberText, stageText, writeSave } from "./save";
 import { chosenStage, MENU_TEXT, openedPages, PAGE_SIZE, pageCount, playable, SETTINGS_TEXT, STAGES } from "./stages";
@@ -57,6 +57,8 @@ const tab = document.querySelector<HTMLElement>("#tab")!;
 const problems = document.querySelector<HTMLUListElement>("#problems")!;
 const statusProblems = document.querySelector<HTMLElement>("#status-problems")!;
 const statusStage = document.querySelector<HTMLElement>("#status-stage")!;
+const statusStar = document.querySelector<HTMLElement>("#status-star")!;
+const clearedStar = document.querySelector<HTMLElement>("#cleared-star")!;
 const resetButton = document.querySelector<HTMLButtonElement>("#reset")!;
 const cleared = document.querySelector<HTMLElement>("#cleared")!;
 const menuButton = document.querySelector<HTMLButtonElement>("#menu")!;
@@ -323,8 +325,33 @@ function reportStop(state: GameState) {
   showProblem(gameText, at ? new CheckError(message, at.start, at.end) : new Error(message));
 }
 
+// ★の目標と、今書き込んでいる行の数を、下の帯に出す（部屋の文の「# ★：8行以内」。ない部屋は出さない）。
+function showStar(text: string) {
+  const star = starLines(text);
+  const count = writtenLines(text).count;
+  statusStar.textContent = star === null ? "" : `★ ${star}行以内（今 ${count}行）`;
+  statusStar.classList.toggle("got", save.stars.includes(STAGES[stageIndex].file));
+}
+
+// クリアしたとき：★の行の数以内なら★を取ったと残し、クリアの札に、取れたか・あと何行かを出す。
+function judgeStar() {
+  const star = starLines(gameText);
+  const count = writtenLines(gameText).count;
+  const got = star !== null && count <= star;
+  const file = STAGES[stageIndex].file;
+  if (got && !save.stars.includes(file)) {
+    save.stars.push(file);
+  }
+  clearedStar.classList.toggle("got", got);
+  clearedStar.textContent = star === null ? "" : got ? `★ ${count}行で 取った` : `★ は ${star}行以内（今 ${count}行。あと ${count - star}行）`;
+  showStar(gameText);
+}
+
 // 文からゲームを作り直す。間違いがあれば、前のゲームを動かしたまま理由を出す。作れたら true。
 function build(text: string): boolean {
+  if (mode === "ステージ") {
+    showStar(text);
+  }
   try {
     const tokens = tokenize(text);
     const forbidden = forbiddenNames(text, tokens).map(
@@ -432,6 +459,10 @@ function openMenu() {
   game?.variables.set(
     "クリアした",
     STAGES.map((_, index) => clearedStages.has(index)),
+  );
+  game?.variables.set(
+    "星を取った",
+    STAGES.map((stage) => save.stars.includes(stage.file)),
   );
   game?.variables.set(
     "遊べる",
@@ -922,8 +953,9 @@ function frame(now: number) {
         cleared.hidden = false;
         if (!save.cleared.includes(STAGES[stageIndex].file)) {
           save.cleared.push(STAGES[stageIndex].file);
-          persist();
         }
+        judgeStar();
+        persist();
       }
       stored -= STEP_SECONDS;
       steps += 1;

@@ -152,3 +152,9 @@ export function writtenLines(text: string): { count: number; at: { start: number
   }
   return { count, at };
 }
+
+// ★の目標（クリアしたとき、書き込んだ行の数がこれ以内なら★）。部屋の文の「# ★：8行以内」の行で決める。なければ null。
+export function starLines(text: string): number | null {
+  const found = /^#\s*★[：:]\s*(\d+)\s*行以内/m.exec(text);
+  return found ? Number(found[1]) : null;
+}

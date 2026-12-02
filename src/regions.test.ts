@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { tokenize } from "wokoto";
-import { findRegions, findValues, forbiddenNames, insideRegion, lockedSections } from "./regions";
+import { findRegions, findValues, forbiddenNames, insideRegion, lockedSections, starLines } from "./regions";
 import { STAGES } from "./stages";
 
 const text = ["ねこ という 丸 を 作る。", "# ▼ 変えられる", "ねこ の 大きさ を 40 に する。", "# ▲ ここまで", "旗 という 三角 を 作る。"].join("\n");
@@ -88,4 +88,9 @@ test("「# 書ける名前：」の行がある部屋だけ、その名前を変
   expect(forbiddenNames(body, tokenize(body)).map((each) => each.name)).toEqual(["反物", "箱", "詰めた本数"]);
   const allowed = "# 書ける名前：反物、箱\n" + body;
   expect(forbiddenNames(allowed, tokenize(allowed)).map((each) => each.name)).toEqual(["詰めた本数"]);
+});
+
+test("★の行の数：「# ★：8行以内…」の行から読む。なければ null", () => {
+  expect(starLines("# 部屋1\n# ★：8行以内でクリアすると、★がもらえる。\n歩く。\n")).toBe(8);
+  expect(starLines("# 部屋1\n歩く。\n")).toBeNull();
 });

@@ -78,6 +78,7 @@ WORDS = {
 # ---- 部屋 ----
 # file：ファイル名。intro：はじめの説明（コメント）。hints：ヒント3つ。map：地図（上の段から）。
 # words：使える人形の言葉。program：初めの書き込み。limit：書き込める行の数（なければ None）。
+# star：この行の数以内でクリアすると★。star_later：★には、あとの部屋で覚える言葉が要る（説明に、使ってもよいと書く）。
 # lesson：本番の前に見せる新しい言葉（title、explain、map、program）。
 ROOMS = [
     {
@@ -97,6 +98,8 @@ ROOMS = [
         "words": ["歩く"],
         "program": "人形 が 歩く。\n人形 が 歩く。\n",
         "limit": None,
+        "star": 2,
+        "star_later": True,
         "lesson": {
             "title": "人形 が 歩く。",
             "explain": [
@@ -124,6 +127,8 @@ ROOMS = [
         "words": ["歩く", "向く"],
         "program": "人形 が 歩く。\n" * 4 + "人形 が 下 を 向く。\n" + "人形 が 歩く。\n" * 3,
         "limit": None,
+        "star": 5,
+        "star_later": True,
         "lesson": {
             "title": "人形 が 上 を 向く。",
             "explain": [
@@ -151,6 +156,7 @@ ROOMS = [
         "words": ["歩く", "向く"],
         "program": "2回 繰り返す：\n\t人形 が 歩く。\n",
         "limit": 3,
+        "star": 2,
         "lesson": {
             "title": "4回 繰り返す：",
             "explain": [
@@ -179,6 +185,7 @@ ROOMS = [
         "words": ["運ぶ"],
         "program": "\t人形 が 左 に 運ぶ。\n",
         "limit": None,
+        "star": 2,
         "lesson": {
             "title": "反物の色 = 「藍」 なら、〜。",
             "explain": [
@@ -206,6 +213,8 @@ ROOMS = [
         "words": ["歩く", "向く", "巻く"],
         "program": "3回 繰り返す：\n\t人形 が 歩く。\n人形 が ぜんまい を 巻く。\n",
         "limit": None,
+        "star": 12,
+        "star_later": True,
         "lesson": {
             "title": "人形 が ぜんまい を 巻く。",
             "explain": [
@@ -233,6 +242,7 @@ ROOMS = [
         "words": ["歩く", "向く", "跳ぶ"],
         "program": "13回 繰り返す：\n\t人形 が 歩く。\n",
         "limit": None,
+        "star": 3,
         "lesson": {
             "title": "人形 が 跳ぶ。 ／ 目の前",
             "explain": [
@@ -261,6 +271,7 @@ ROOMS = [
         "words": ["箱に運ぶ"],
         "program": "\t人形 が 軽い箱 に 運ぶ。\n",
         "limit": None,
+        "star": 3,
         "lesson": {
             "title": "そうでなく 〜 なら、…。",
             "explain": [
@@ -295,6 +306,8 @@ ROOMS = [
             "\t人形 が 反物 を 詰める。\n",
         ),
         "limit": None,
+        "star": 4,
+        "star_later": True,
         "allow": ["反物", "箱"],
         "lesson": {
             "title": "入れた数 を 入れた数 + 1 に する。",
@@ -337,6 +350,8 @@ ROOMS = [
             "人形 が 右 を 向く。\n"
         ),
         "limit": 20,
+        "star": 15,
+        "star_later": True,
         "lesson": {
             "title": "一段上る とは：",
             "explain": [
@@ -390,6 +405,7 @@ ROOMS = [
             "# 使える言葉：「人形 が 歩く。」「人形 が 右 に 曲がる。」（左 も）、目の前（「壁」「床」「米俵」）、着いた（真 か 偽）\n"
         ),
         "limit": None,
+        "star": 5,
         "lesson": {
             "title": "人形 が 右 に 曲がる。 ／ 着いた ／ 〜 の 間 繰り返す：",
             "explain": [
@@ -419,6 +435,7 @@ ROOMS = [
         "words": ["歩く", "曲がる"],
         "program": "4回 繰り返す：\n\t人形 が 歩く。\n人形 が 右 に 曲がる。\n2回 繰り返す：\n\t人形 が 歩く。\n",
         "limit": None,
+        "star": 4,
         "lesson": {
             "title": "〜 の 間 繰り返す：",
             "explain": [
@@ -447,6 +464,7 @@ ROOMS = [
         "words": ["番号の箱に運ぶ"],
         "program": "\t人形 が 偶数の箱 に 運ぶ。\n",
         "limit": None,
+        "star": 2,
         "lesson": {
             "title": "米俵の番号 % 2",
             "explain": [
@@ -475,6 +493,7 @@ ROOMS = [
         "words": ["運ぶ"],
         "program": "\t反物の色 = 「赤」 なら、人形 が 左 に 運ぶ。\n\tそうでなければ、人形 が 右 に 運ぶ。\n",
         "limit": None,
+        "star": 2,
         "lesson": {
             "title": "〜 または 〜",
             "explain": [
@@ -512,6 +531,7 @@ ROOMS = [
         "words": ["歩く", "曲がる"],
         "program": "6回 繰り返す：\n\t人形 が 歩く。\n人形 が 右 に 曲がる。\n2回 繰り返す：\n\t人形 が 歩く。\n",
         "limit": 16,
+        "star": 11,
         "lesson": {
             "title": "距離 だけ まっすぐ行く とは：",
             "explain": [
@@ -540,6 +560,7 @@ ROOMS = [
         "words": ["歩く", "向く"],
         "program": "人形 が 巻物 の 1番目 を 向く。\n人形 が 歩く。\n",
         "limit": None,
+        "star": 3,
         "lesson": {
             "title": "巻物 の 1番目 ／ 1つずつ 繰り返す",
             "explain": [
@@ -2029,6 +2050,8 @@ def body(rows: list[str], words: list[str], program: str, kind: str = "動かす
 def room_text(room: dict) -> str:
     head = [f"# {room['title']}"] + [f"# {line}" for line in room["intro"]]
     head.append("# ✎ の付いた行は、自由に書き換えてよい。上の「お手本」で、この部屋の新しい言葉の動きを見られる。")
+    later = "（あとの部屋で覚える言葉を使ってもよい。クリアしたあとで、戻ってきて挑んでもよい）" if room.get("star_later") else ""
+    head.append(f"# ★：{room['star']}行以内でクリアすると、★がもらえる{later}。")
     if room["limit"] is not None:
         head.append(f"# 書き込める行の数：{room['limit']}")
     if room.get("allow"):

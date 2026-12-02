@@ -2,7 +2,7 @@
 import { check, createGame, type GameState, parse, readSettings, step, tokenize } from "wokoto";
 import { expect, test } from "vitest";
 import { codeLineOf, dollVerbsOf, LESSONS } from "./lesson";
-import { lineLimit, writtenLines } from "./regions";
+import { lineLimit, starLines, writtenLines } from "./regions";
 import { SETTINGS_TEXT, STAGES } from "./stages";
 
 const files = import.meta.glob<string>("../ゲーム/**/*.wokoto", { query: "?raw", import: "default", eager: true });
@@ -181,6 +181,57 @@ for (const stage of STAGES) {
   }, answers[stage.file]?.timeout ?? 20000);
 }
 
+// ★の答えの一例（★の行の数以内で、クリアできる書き方）。answers の答えがもう★の行の数以内なら、書かなくてよい。
+const indent = (text: string) => text.replace(/^(?=.)/gm, "\t");
+const starAnswers: Record<string, [string, string][]> = {
+  // 繰り返し（部屋3）で、6歩を2行に。
+  "01_一歩ずつ.wokoto": [[TWO_STEPS, "6回 繰り返す：\n\t人形 が 歩く。\n"]],
+  "02_曲がり角.wokoto": [[ROOM2_START, "4回 繰り返す：\n\t人形 が 歩く。\n人形 が 上 を 向く。\n3回 繰り返す：\n\t人形 が 歩く。\n"]],
+  // 「3歩歩いて巻く」を関数（部屋9）に。
+  "05_ぜんまいの順番.wokoto": [
+    [
+      ROOM5_START,
+      "巻きに行く とは：\n\t3回 繰り返す：\n\t\t人形 が 歩く。\n\t人形 が ぜんまい を 巻く。\n" +
+        "巻きに行く。\n人形 が 上 を 向く。\n2回 繰り返す：\n\t人形 が 歩く。\n人形 が 左 を 向く。\n巻きに行く。\n人形 が 右 を 向く。\n巻きに行く。\n",
+    ],
+  ],
+  // 先に数えて、4本目・7本目…（3 で割った余りが 1）の前に箱を替える。
+  "08_数えて詰める.wokoto": [
+    [
+      ROOM8_START,
+      room8("入れた数 を 0 に する。\n", "\t入れた数 を 入れた数 + 1 に する。\n\t入れた数 % 3 = 1 かつ 入れた数 > 1 なら、人形 が 箱 を 替える。\n\t人形 が 反物 を 詰める。\n"),
+    ],
+  ],
+  // 柱の前の歩く数を引数（部屋14）で渡す。
+  "09_同じ形の柱.wokoto": [
+    [ROOM9_START, "距離 だけ 歩いてよける とは：\n\t距離 回 繰り返す：\n\t\t人形 が 歩く。\n" + indent(DODGE) + "1 だけ 歩いてよける。\n2 だけ 歩いてよける。\n3 だけ 歩いてよける。\n人形 が 歩く。\n"],
+  ],
+  // 壁まで歩いて右に曲がる、を2回。
+  "11_曲がった廊下.wokoto": [[ROOM11_START, "2回 繰り返す：\n" + indent(UNTIL_WALL) + "\t人形 が 右 に 曲がる。\n"]],
+  // 歩く長さと曲がる向きの、2つを渡す関数。
+  "14_長さを渡す.wokoto": [
+    [
+      ROOM14_START,
+      "距離 だけ 向き先 に 進んで曲がる とは：\n\t距離 回 繰り返す：\n\t\t人形 が 歩く。\n\t人形 が 向き先 に 曲がる。\n" +
+        [6, 2, 3, 2, 2, 4, 3].map((n, i) => `${n} だけ ${["右", "左", "左", "右", "右", "右", "右"][i]} に 進んで曲がる。\n`).join(""),
+    ],
+  ],
+};
+
+for (const stage of STAGES) {
+  test(`★の行の数以内でクリアできる：${stage.file}`, () => {
+    const star = starLines(stage.text);
+    expect(star, "部屋の文に「# ★：〇行以内」を書く").not.toBeNull();
+    const changes = starAnswers[stage.file] ?? answers[stage.file].changes;
+    for (const [before] of changes) {
+      expect(stage.text).toContain(before);
+    }
+    const text = apply(stage.text, changes);
+    expect(writtenLines(text).count).toBeLessThanOrEqual(star!);
+    expect(cleared(text, stage.file.startsWith("10_") ? MAZE_FRAMES : 1800)).toBe(true);
+  }, answers[stage.file]?.timeout ?? 20000);
+}
+
 test("部屋2：角で曲がらずに歩きすぎると壁にぶつかって止まり、そこから先の手順は動かない", () => {
   const game = gameOf(STAGES[1].text.replace(ROOM2_START, steps(8)));
   for (let i = 0; i < 1800; i++) step(game, { keys: [] });
@@ -219,6 +270,21 @@ test("メニュー：はじめるを押すと「遊ぶ」が 0（つづき）に
   expect(paws[0].x).toBe(cards[0].x + 60);
   step(game, { keys: [], clicks: [{ x: 144 + 108 + 40, y: 450 - 294 - 40 }] });
   expect(game.variables.get("遊ぶ")).toBe(2);
+});
+
+test("メニュー：★を取った部屋の札には、左上に金の★が出る", () => {
+  const game = gameOf(menu);
+  game.variables.set("ステージ名", ["ジャンプ", "向き", "速さ"]);
+  game.variables.set("クリアした", [true, true, false]);
+  game.variables.set("遊べる", [true, true, true]);
+  game.variables.set("星を取った", [false, true, false]);
+  step(game, { keys: [] });
+  step(game, { keys: [], clicks: [{ x: 400, y: 450 - 140 - 20 }] });
+  step(game, { keys: [] });
+  const cards = game.things.filter((thing) => thing.kinds.includes("札"));
+  const stars = game.things.filter((thing) => thing.kinds.includes("星印"));
+  expect(stars).toHaveLength(1);
+  expect(stars[0].x).toBe(cards[1].x + 6);
 });
 
 test("設定の文が読める。はじめの音楽と効果音の音量は小さい", () => {

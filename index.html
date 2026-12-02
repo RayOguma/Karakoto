@@ -146,6 +146,16 @@
         font-size: 18px;
         letter-spacing: 0.2em;
       }
+      #cleared-star {
+        font-size: 13px;
+        letter-spacing: 0.08em;
+        color: var(--ui-text-faint);
+      }
+      #cleared-star.got {
+        font-family: var(--mincho);
+        font-weight: 700;
+        font-size: 16px;
+      }
       #cleared .tool {
         height: 34px;
         border: 1px solid var(--ui-highlight);
@@ -328,6 +338,11 @@
       }
       #status-problems.bad {
         color: var(--ui-error);
+      }
+      /* ★：取った部屋は金で、まだの部屋はうすく。 */
+      #status-star.got,
+      #cleared-star.got {
+        color: var(--ui-highlight);
       }
       .brand {
         font-family: var(--mincho);
@@ -904,6 +919,7 @@
         <div id="cleared" hidden>
           <span class="seal">済</span>
           <span class="cleared-text">荷物を 運び終えた</span>
+          <span id="cleared-star"></span>
           <button id="next" class="tool" type="button">つぎの部屋へ</button>
         </div>
       </div>
@@ -932,6 +948,7 @@
         <div id="status">
           <span id="status-problems">問題なし</span>
           <span id="status-stage"></span>
+          <span id="status-star"></span>
           <span>✎ の付いた金の線の行を書き換えられる</span>
           <span>Esc でゲームにもどる</span>
           <span class="spacer"></span>
