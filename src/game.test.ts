@@ -159,6 +159,10 @@ const ROOM25_ANSWER =
   "\t試す：\n\t\t(米俵の字 を 数 に 変える) >= 20 なら、人形 が 米俵 を 積む。\n\tうまくいかなかったら：\n\t\t人形 が 「量り直し」 を 札 に 書き入れる。\n";
 const ROOM26_START = "人形 が 道のり の 1番目 の 「向き」 を 向く。\n人形 が 歩く。\n";
 const ROOM26_ANSWER = "道のり を 1つずつ 区間 に 入れて 繰り返す：\n\t人形 が 区間 の 「向き」 を 向く。\n\t(区間 の 「歩数」) 回 繰り返す：\n\t\t人形 が 歩く。\n";
+const ROOM27_BEFORE = "# はじめに1回だけ動く（米俵を見て回る前）\n# ▼ 変えられる\n# ▲ ここまで\n";
+const ROOM27_INSIDE = "\t人形 が この箱 の 「米」 + 「俵」 を 札 に 書き入れる。\n";
+const ROOM27_COUNT =
+  "入れ物 から 米を数える とは：\n\t米の数 を 入れ物 の 「米」 に する。\n\t入れ物 の 「中の箱」 を 1つずつ 小箱 に 入れて 繰り返す：\n\t\t米の数 を 米の数 + (小箱 から 米を数える) に する。\n\t米の数 を 返す。\n";
 const stageText = (file: string) => STAGES.find((stage) => stage.file === file)!.text;
 
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
@@ -212,6 +216,13 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "25_読めない札.wokoto": { changes: [[ROOM25_START, ROOM25_ANSWER]] },
   // 道のりの表を1つずつ、向いて歩数だけ歩く。
   "26_二段の巻物.wokoto": { changes: [[ROOM26_START, ROOM26_ANSWER]] },
+  // 中の箱まで数える関数（再帰）を作り、札に書き入れる。
+  "27_箱の中の箱.wokoto": {
+    changes: [
+      [ROOM27_BEFORE, ROOM27_BEFORE.replace("# ▲ ここまで", ROOM27_COUNT + "# ▲ ここまで")],
+      [ROOM27_INSIDE, "\t人形 が (この箱 から 米を数える) + 「俵」 を 札 に 書き入れる。\n"],
+    ],
+  },
   // 右手法：右に曲がってみて、壁なら左へ回り、1歩歩く。着くまで。
   "10_からくり迷路.wokoto": { changes: [[ROOM10_START, ROOM10_START + ROOM10_ANSWER]], timeout: 60000 },
 };
