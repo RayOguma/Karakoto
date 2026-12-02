@@ -3,7 +3,7 @@
 // カードの中の小さな画面で、お手本の文どおりに人形が動く（見るだけ）。動かしている行を光らせ、終わったら少し待ってくり返す。
 
 import { check, createGame, type GameState, parse, render, STEP_SECONDS, step, tokenize } from "wokoto";
-import { findRegions } from "./regions";
+import { findRegions, type Region } from "./regions";
 import { coloredHtml, wordsOf } from "./words";
 
 export type Lesson = {
@@ -18,6 +18,9 @@ export type Lesson = {
   // カードに見せるお手本の書き込み（変えられるところの中身）と、その頭の位置
   code: string;
   codeFrom: number;
+  // 変えられるところ（いくつかあれば、カードには見出しの行を挟んで続けて見せる）と、それぞれがカードの何行目から始まるか
+  regions: Region[];
+  regionLines: number[];
 };
 
 const files = import.meta.glob<string>("../ゲーム/見本/*.wokoto", { query: "?raw", import: "default", eager: true });
@@ -26,9 +29,28 @@ const files = import.meta.glob<string>("../ゲーム/見本/*.wokoto", { query: 
 export function readLesson(file: string, text: string): Lesson {
   const title = /^#\s*新しい言葉[：:]\s*(.+)$/m.exec(text)?.[1] ?? "";
   const explain = [...text.matchAll(/^#\s*説明[：:]\s*(.+)$/gm)].map((found) => found[1]);
-  const [region] = findRegions(text);
-  const code = region ? text.slice(region.from, region.end) : "";
-  return { file, title, explain, text, code, codeFrom: region?.from ?? 0 };
+  const regions = findRegions(text);
+  const parts: string[] = [];
+  const regionLines: number[] = [];
+  let lineCount = 0;
+  for (const region of regions) {
+    if (regions.length > 1) {
+      parts.push(`# ${regionLabel(text, region)}`);
+      lineCount += 1;
+    }
+    regionLines.push(lineCount);
+    const body = text.slice(region.from, region.end);
+    parts.push(body);
+    lineCount += body.split("\n").length;
+  }
+  return { file, title, explain, text, code: parts.join("\n"), codeFrom: regions[0]?.from ?? 0, regions, regionLines };
+}
+
+// 変えられるところがいくつかあるときの、カードの見出し。▼ の上の行がコメントならそれ（「はじめに1回だけ動く」など）、なければ繰り返しの中。
+function regionLabel(text: string, region: Region): string {
+  const lines = text.slice(0, region.from).split("\n");
+  const above = (lines[lines.length - 3] ?? "").trim();
+  return above.startsWith("#") && !above.startsWith("# ----") ? above.replace(/^#\s*/, "") : "1つごとに動く（繰り返しの中）";
 }
 
 export const LESSONS: Record<string, Lesson> = Object.fromEntries(
@@ -40,7 +62,11 @@ export const LESSONS: Record<string, Lesson> = Object.fromEntries(
 
 // 呼んだ文の位置（文の中の文字の位置）から、お手本の書き込みの何行目か（0 から）。
 export function codeLineOf(lesson: Lesson, at: number): number {
-  return lesson.text.slice(lesson.codeFrom, at).split("\n").length - 1;
+  const index = lesson.regions.findIndex((region) => region.from <= at && at <= region.end);
+  if (index === -1) {
+    return lesson.text.slice(lesson.codeFrom, at).split("\n").length - 1;
+  }
+  return lesson.regionLines[index] + lesson.text.slice(lesson.regions[index].from, at).split("\n").length - 1;
 }
 
 // 部屋の文に書いてある人形の言葉の、動詞の名前（「人形 が 上 を 向く。」なら「向く」）。

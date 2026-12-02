@@ -133,6 +133,13 @@ const ROOM17_START = "\t人形 が 米俵 を 積む。\n";
 const ROOM17_ANSWER = "\t米俵の重さ >= 20 なら：\n\t\t人形 が 米俵 を 積む。\n\t\t繰り返し を 抜ける。\n";
 const ROOM18_START = ROOM16_ANSWER + ROOM17_START;
 const ROOM18_ANSWER = "\t傷物 = 真 なら、次の回 へ 進む。\n" + ROOM18_START;
+// 部屋19〜21（書き込めるところが、はじめ・米俵ごと・最後の3つある部屋もある）。
+const ROOM19_START = "\t傷物 = 真 なら、次の回 へ 進む。\n";
+const ROOM19_ANSWER = ROOM19_START + "\t帳面 に 米俵の重さ を 入れる。\n";
+const ROOM20_START = "\t米俵の重さ >= 20 なら、人形 が 米俵 を 積む。\n";
+const ROOM20_ANSWER = "\t米俵の重さ = 重さの一覧 の 最大 なら、人形 が 米俵 を 積む。\n";
+const ROOM21_START = "人形 が 重さの一覧 を 渡す。\n";
+const ROOM21_ANSWER = "棚 は 重さの一覧 の うち、それ >= 10 の もの。\n棚 を 小さい順 に 並べ替える。\n人形 が 棚 を 渡す。\n";
 const stageText = (file: string) => STAGES.find((stage) => stage.file === file)!.text;
 
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
@@ -170,6 +177,12 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "17_見つけたら止まる.wokoto": { changes: [[ROOM17_START, ROOM17_ANSWER]] },
   // 傷物なら次の回へ。
   "18_傷物は飛ばす.wokoto": { changes: [[ROOM18_START, ROOM18_ANSWER]] },
+  // 傷物でなければ、帳面に重さを書き足す。
+  "19_帳面に付ける.wokoto": { changes: [[ROOM19_START, ROOM19_ANSWER]] },
+  // いちばん重い（重さの一覧の最大）なら積む。
+  "20_いちばん重い.wokoto": { changes: [[ROOM20_START, ROOM20_ANSWER]] },
+  // 10 から上だけにして、軽い順に並べて渡す。
+  "21_軽い順の棚.wokoto": { changes: [[ROOM21_START, ROOM21_ANSWER]] },
   // 右手法：右に曲がってみて、壁なら左へ回り、1歩歩く。着くまで。
   "10_からくり迷路.wokoto": { changes: [[ROOM10_START, ROOM10_START + ROOM10_ANSWER]], timeout: 60000 },
 };
@@ -221,6 +234,8 @@ const starAnswers: Record<string, [string, string][]> = {
   ],
   // 壁まで歩いて右に曲がる、を2回。
   "11_曲がった廊下.wokoto": [[ROOM11_START, "2回 繰り返す：\n" + indent(UNTIL_WALL) + "\t人形 が 右 に 曲がる。\n"]],
+  // 次の回へ飛ばさずに、傷物でないときだけ書き足す（3行）。
+  "19_帳面に付ける.wokoto": [[ROOM19_START, "\t傷物 = 偽 なら、帳面 に 米俵の重さ を 入れる。\n"]],
   // 歩く長さと曲がる向きの、2つを渡す関数。
   "14_長さを渡す.wokoto": [
     [
@@ -265,6 +280,19 @@ test("部屋16：札の言葉がちがうと、書くべき言葉を教えて止
 test("部屋17：見つけるたびに積むと、2つ目の重い米俵で止まる", () => {
   const every = stageText("17_見つけたら止まる.wokoto").replace(ROOM17_START, "\t米俵の重さ >= 20 なら、人形 が 米俵 を 積む。\n");
   expect(stopReason(every)).toMatch(/^荷車に積むのは、最初に見つけた重い米俵1つだけです/);
+});
+
+test("部屋19：帳面が空のまま渡すと、答えの一覧を教えて止まる", () => {
+  expect(stopReason(stageText("19_帳面に付ける.wokoto"))).toMatch(/^渡した一覧は『』です。傷のない米俵の重さを、左から順に並べると『[\d、]+』です。$/);
+});
+
+test("部屋20：20 からを全部積むと、いちばん重い米俵でないところで止まる", () => {
+  expect(stopReason(stageText("20_いちばん重い.wokoto"))).toMatch(/いちばん重い米俵/);
+});
+
+test("部屋21：10 より軽い重さも入れて渡すと止まる", () => {
+  const sorted = stageText("21_軽い順の棚.wokoto").replace(ROOM21_START, "重さの一覧 を 小さい順 に 並べ替える。\n" + ROOM21_START);
+  expect(stopReason(sorted)).toMatch(/^渡した一覧は『.+』です。10 から上の重さを、軽い順に並べると『.+』です。$/);
 });
 
 test("部屋18：傷物を飛ばさないと、傷物で止まる", () => {
