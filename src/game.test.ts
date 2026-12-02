@@ -154,6 +154,9 @@ const ROOM23_ANSWER =
   "(暗号 を 「、」 で 区切る) を 1つずつ 一枚 に 入れて 繰り返す：\n\t人形 が 一枚 の 1文字目 を 向く。\n\t(一枚 の 2文字目 を 数 に 変える) 回 繰り返す：\n\t\t人形 が 歩く。\n";
 const ROOM24_START = "\t「中」 を 返す。\n";
 const ROOM24_ANSWER = "\t重さ < 10 なら、「軽」 を 返す。\n\t重さ < 20 なら、「中」 を 返す。\n\t「重」 を 返す。\n";
+const ROOM25_START = "\t人形 が 米俵 を 積む。\n";
+const ROOM25_ANSWER =
+  "\t試す：\n\t\t(米俵の字 を 数 に 変える) >= 20 なら、人形 が 米俵 を 積む。\n\tうまくいかなかったら：\n\t\t人形 が 「量り直し」 を 札 に 書き入れる。\n";
 const stageText = (file: string) => STAGES.find((stage) => stage.file === file)!.text;
 
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
@@ -203,6 +206,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "23_札の暗号.wokoto": { changes: [[ROOM23_START, ROOM23_ANSWER]] },
   // 重さで「軽」「中」「重」を返す。
   "24_見分ける関数.wokoto": { changes: [[ROOM24_START, ROOM24_ANSWER]] },
+  // 数に変えて 20 からなら積む。変えられなければ（？？）量り直しの札。
+  "25_読めない札.wokoto": { changes: [[ROOM25_START, ROOM25_ANSWER]] },
   // 右手法：右に曲がってみて、壁なら左へ回り、1歩歩く。着くまで。
   "10_からくり迷路.wokoto": { changes: [[ROOM10_START, ROOM10_START + ROOM10_ANSWER]], timeout: 60000 },
 };
@@ -317,6 +322,11 @@ test("部屋21：10 より軽い重さも入れて渡すと止まる", () => {
 
 test("部屋24：いつも「中」を返すと、ちがう等級の米俵で、返した値と正しい値を教えて止まる", () => {
   expect(stopReason(stageText("24_見分ける関数.wokoto"))).toMatch(/^\d+つ目の米俵（重さ \d+）を、『見分ける』は『中』と返しました。『[軽重]』を返すようにしよう。$/);
+});
+
+test("部屋25：試さずに数に変えると、読めない札で をこと の間違いになる（動かない）", () => {
+  const bare = stageText("25_読めない札.wokoto").replace(ROOM25_START, "\t(米俵の字 を 数 に 変える) >= 20 なら、人形 が 米俵 を 積む。\n");
+  expect(() => gameOf(bare)).toThrow(/数に変えられません/);
 });
 
 test("部屋18：傷物を飛ばさないと、傷物で止まる", () => {
