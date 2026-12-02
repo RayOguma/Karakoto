@@ -23,8 +23,14 @@ for (const [path, source] of Object.entries(files).filter(([path]) => !path.ends
 }
 
 // 人形は書き込んだ文のとおりにだけ動くので、キーは押さない。frames コマ（はじめは 30 秒ぶん）動かして、クリアしたかを返す。
+// 動かし始めで をこと の間違いになる文（表にない見出しを読む など）は、からこと では下に間違いが出て動かないので、クリアできない。
 function cleared(source: string, frames = 1800): boolean {
-  const game = gameOf(source);
+  let game: GameState;
+  try {
+    game = gameOf(source);
+  } catch {
+    return false;
+  }
   for (let i = 0; i < frames; i++) {
     step(game, { keys: [] });
     if (game.variables.get("クリア") === true) return true;
@@ -140,6 +146,9 @@ const ROOM20_START = "\t米俵の重さ >= 20 なら、人形 が 米俵 を 積
 const ROOM20_ANSWER = "\t米俵の重さ = 重さの一覧 の 最大 なら、人形 が 米俵 を 積む。\n";
 const ROOM21_START = "人形 が 重さの一覧 を 渡す。\n";
 const ROOM21_ANSWER = "棚 は 重さの一覧 の うち、それ >= 10 の もの。\n棚 を 小さい順 に 並べ替える。\n人形 が 棚 を 渡す。\n";
+const ROOM22_START = "# はじめに1回だけ動く（米俵を見て回る前）\n# ▼ 変えられる\n# ▲ ここまで\n";
+const ROOM22_BEFORE = "# はじめに1回だけ動く（米俵を見て回る前）\n# ▼ 変えられる\n早見表 の 「山村」 を 「五の蔵」 に する。\n早見表 の 「川村」 を 「六の蔵」 に する。\n# ▲ ここまで\n";
+const ROOM22_INSIDE = "\t米俵の産地 = 「東村」 なら、人形 が 「一の蔵」 を 札 に 書き入れる。\n";
 const stageText = (file: string) => STAGES.find((stage) => stage.file === file)!.text;
 
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
@@ -183,6 +192,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "20_いちばん重い.wokoto": { changes: [[ROOM20_START, ROOM20_ANSWER]] },
   // 10 から上だけにして、軽い順に並べて渡す。
   "21_軽い順の棚.wokoto": { changes: [[ROOM21_START, ROOM21_ANSWER]] },
+  // 早見表に 山村・川村 を書き足し、今の米俵の村で引く。
+  "22_村の早見表.wokoto": { changes: [[ROOM22_START, ROOM22_BEFORE], [ROOM22_INSIDE, "\t人形 が 早見表 の (米俵の産地) を 札 に 書き入れる。\n"]] },
   // 右手法：右に曲がってみて、壁なら左へ回り、1歩歩く。着くまで。
   "10_からくり迷路.wokoto": { changes: [[ROOM10_START, ROOM10_START + ROOM10_ANSWER]], timeout: 60000 },
 };
