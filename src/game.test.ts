@@ -149,6 +149,9 @@ const ROOM21_ANSWER = "棚 は 重さの一覧 の うち、それ >= 10 の も
 const ROOM22_START = "# はじめに1回だけ動く（米俵を見て回る前）\n# ▼ 変えられる\n# ▲ ここまで\n";
 const ROOM22_BEFORE = "# はじめに1回だけ動く（米俵を見て回る前）\n# ▼ 変えられる\n早見表 の 「山村」 を 「五の蔵」 に する。\n早見表 の 「川村」 を 「六の蔵」 に する。\n# ▲ ここまで\n";
 const ROOM22_INSIDE = "\t米俵の産地 = 「東村」 なら、人形 が 「一の蔵」 を 札 に 書き入れる。\n";
+const ROOM23_START = "人形 が 暗号 の 1文字目 を 向く。\n人形 が 歩く。\n";
+const ROOM23_ANSWER =
+  "(暗号 を 「、」 で 区切る) を 1つずつ 一枚 に 入れて 繰り返す：\n\t人形 が 一枚 の 1文字目 を 向く。\n\t(一枚 の 2文字目 を 数 に 変える) 回 繰り返す：\n\t\t人形 が 歩く。\n";
 const stageText = (file: string) => STAGES.find((stage) => stage.file === file)!.text;
 
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
@@ -194,6 +197,8 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "21_軽い順の棚.wokoto": { changes: [[ROOM21_START, ROOM21_ANSWER]] },
   // 早見表に 山村・川村 を書き足し、今の米俵の村で引く。
   "22_村の早見表.wokoto": { changes: [[ROOM22_START, ROOM22_BEFORE], [ROOM22_INSIDE, "\t人形 が 早見表 の (米俵の産地) を 札 に 書き入れる。\n"]] },
+  // 暗号を「、」で区切り、1枚ずつ向いて、2文字目の数だけ歩く。
+  "23_札の暗号.wokoto": { changes: [[ROOM23_START, ROOM23_ANSWER]] },
   // 右手法：右に曲がってみて、壁なら左へ回り、1歩歩く。着くまで。
   "10_からくり迷路.wokoto": { changes: [[ROOM10_START, ROOM10_START + ROOM10_ANSWER]], timeout: 60000 },
 };
