@@ -126,6 +126,13 @@ const ROOM14_LOOPS = [6, 2, 3, 2, 2, 4, 3]
   .join("");
 const ROOM15_START = "人形 が 巻物 の 1番目 を 向く。\n人形 が 歩く。\n";
 const ROOM15_ANSWER = "巻物 を 1つずつ 方角 に 入れて 繰り返す：\n\t人形 が 方角 を 向く。\n\t人形 が 歩く。\n";
+// 部屋16〜18（列の部屋。米俵1つごとに書き込みが動く）。
+const ROOM16_START = "\t人形 が 「貫」 を 札 に 書き入れる。\n";
+const ROOM16_ANSWER = "\t人形 が 米俵の重さ + 「貫」 を 札 に 書き入れる。\n";
+const ROOM17_START = "\t人形 が 米俵 を 積む。\n";
+const ROOM17_ANSWER = "\t米俵の重さ >= 20 なら：\n\t\t人形 が 米俵 を 積む。\n\t\t繰り返し を 抜ける。\n";
+const ROOM18_START = ROOM16_ANSWER + ROOM17_START;
+const ROOM18_ANSWER = "\t傷物 = 真 なら、次の回 へ 進む。\n" + ROOM18_START;
 const stageText = (file: string) => STAGES.find((stage) => stage.file === file)!.text;
 
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
@@ -157,6 +164,12 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   "14_長さを渡す.wokoto": { changes: [[ROOM14_START, ROOM14_ANSWER]] },
   // 巻物の中身を1つずつ向いて、1歩ずつ。
   "15_巻物の道順.wokoto": { changes: [[ROOM15_START, ROOM15_ANSWER]] },
+  // 重さに「貫」をつなげて書き入れる。
+  "16_札を書く.wokoto": { changes: [[ROOM16_START, ROOM16_ANSWER]] },
+  // 重ければ積んで、繰り返しを抜ける。
+  "17_見つけたら止まる.wokoto": { changes: [[ROOM17_START, ROOM17_ANSWER]] },
+  // 傷物なら次の回へ。
+  "18_傷物は飛ばす.wokoto": { changes: [[ROOM18_START, ROOM18_ANSWER]] },
   // 右手法：右に曲がってみて、壁なら左へ回り、1歩歩く。着くまで。
   "10_からくり迷路.wokoto": { changes: [[ROOM10_START, ROOM10_START + ROOM10_ANSWER]], timeout: 60000 },
 };
@@ -230,6 +243,40 @@ for (const stage of STAGES) {
     expect(writtenLines(text).count).toBeLessThanOrEqual(star!);
     expect(cleared(text, stage.file.startsWith("10_") ? MAZE_FRAMES : 1800)).toBe(true);
   }, answers[stage.file]?.timeout ?? 20000);
+}
+
+// 止まるまで（30 秒ぶん）動かして、止まったわけを返す。止まらなければ null。
+function stopReason(source: string): string | null {
+  const game = gameOf(source);
+  for (let i = 0; i < 1800; i++) {
+    step(game, { keys: [] });
+    if (game.variables.get("止まった") === true) return String(game.variables.get("止まったわけ"));
+  }
+  return null;
+}
+
+test("部屋16：札の言葉がちがうと、書くべき言葉を教えて止まる", () => {
+  expect(stopReason(stageText("16_札を書く.wokoto"))).toMatch(/^1つ目の米俵の札には『\d+貫』と書き入れます（『貫』と書き入れました）。$/);
+  // 繰り返しを抜けて、残りの米俵に札がない。
+  const left = stageText("16_札を書く.wokoto").replace(ROOM16_START, ROOM16_ANSWER + "\t繰り返し を 抜ける。\n");
+  expect(stopReason(left)).toBe("2つ目から先の米俵に、札がありません。");
+});
+
+test("部屋17：見つけるたびに積むと、2つ目の重い米俵で止まる", () => {
+  const every = stageText("17_見つけたら止まる.wokoto").replace(ROOM17_START, "\t米俵の重さ >= 20 なら、人形 が 米俵 を 積む。\n");
+  expect(stopReason(every)).toMatch(/^荷車に積むのは、最初に見つけた重い米俵1つだけです/);
+});
+
+test("部屋18：傷物を飛ばさないと、傷物で止まる", () => {
+  expect(stopReason(stageText("18_傷物は飛ばす.wokoto"))).toMatch(/つ目の米俵は傷物なので、札を書き入れません。$/);
+});
+
+// お手本（ゲーム/見本/）は、遊ぶ人が見るだけなので、止まらずにクリアまで動く。迷路の見本は地図のまま（右に曲がるだけの道）。
+for (const [path, source] of Object.entries(files).filter(([path]) => path.includes("/見本/"))) {
+  test(`お手本はクリアまで動く：${path.replace("../ゲーム/見本/", "")}`, () => {
+    expect(stopReason(source)).toBeNull();
+    expect(cleared(source, 3600)).toBe(true);
+  }, 30000);
 }
 
 test("部屋2：角で曲がらずに歩きすぎると壁にぶつかって止まり、そこから先の手順は動かない", () => {
