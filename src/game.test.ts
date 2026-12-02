@@ -166,6 +166,12 @@ const ROOM27_COUNT =
 const ROOM30_START = "人形 が 暗号 の 1文字目 を 向く。\n人形 が 歩く。\n";
 const ROOM30_ANSWER =
   "(暗号 を 「、」 で 区切る) を 1つずつ 一枚 に 入れて 繰り返す：\n\t人形 が 一枚 の 1文字目 を 向く。\n\t試す：\n\t\t(一枚 の 2文字目 を 数 に 変える) 回 繰り返す：\n\t\t\t人形 が 歩く。\n\tうまくいかなかったら：\n\t\t目の前 が 「壁」 でない の 間 繰り返す：\n\t\t\t人形 が 歩く。\n";
+const ROOM28_START = "\t人形 が 早見表 の (米俵の産地) を 札 に 書き入れる。\n";
+const ROOM28_ANSWER =
+  "\t傷物 なら、人形 が 「傷」 を 札 に 書き入れる。\n\tそうでなく 米俵の重さ >= 20 なら、人形 が 米俵 を 積む。\n\tそうでなければ、人形 が 早見表 の (米俵の産地) を 札 に 書き入れる。\n";
+const ROOM29_START = "# ここに、人形への書き込みを一から書く。\n";
+const ROOM29_ANSWER =
+  "向きたち は 「右」 と 「下」 と 「左」 と 「上」。\n向き番号 を 1 に する。\n着いた まで 繰り返す：\n\t向き番号 を 向き番号 % 4 + 1 に する。\n\t人形 が 向きたち の 向き番号 番目 を 向く。\n\t目の前 が 「壁」 の 間 繰り返す：\n\t\t向き番号 を (向き番号 + 2) % 4 + 1 に する。\n\t\t人形 が 向きたち の 向き番号 番目 を 向く。\n\t人形 が 歩く。\n";
 const stageText = (file: string) => STAGES.find((stage) => stage.file === file)!.text;
 
 // 部屋ごとの、答えの一例（書き換える前と後の組を、いくつか）。
@@ -228,6 +234,10 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   },
   // 読める数はその数だけ、読めない（？）ときは壁まで歩く。
   "30_最後の蔵.wokoto": { changes: [[ROOM30_START, ROOM30_ANSWER]] },
+  // 傷物 → 重い → ほか の順に調べる。
+  "28_大仕分け.wokoto": { changes: [[ROOM28_START, ROOM28_ANSWER]] },
+  // 向きの一覧と番号で、右手法。
+  "29_見えない迷路.wokoto": { changes: [[ROOM29_START, ROOM29_ANSWER]] },
   // 右手法：右に曲がってみて、壁なら左へ回り、1歩歩く。着くまで。
   "10_からくり迷路.wokoto": { changes: [[ROOM10_START, ROOM10_START + ROOM10_ANSWER]], timeout: 60000 },
 };
@@ -349,6 +359,14 @@ test("部屋24：いつも「中」を返すと、ちがう等級の米俵で、
 test("部屋25：試さずに数に変えると、読めない札で をこと の間違いになる（動かない）", () => {
   const bare = stageText("25_読めない札.wokoto").replace(ROOM25_START, "\t(米俵の字 を 数 に 変える) >= 20 なら、人形 が 米俵 を 積む。\n");
   expect(() => gameOf(bare)).toThrow(/数に変えられません/);
+});
+
+test("部屋28：重さを先に調べると、傷物で重い米俵を積もうとして止まる", () => {
+  const heavyFirst = stageText("28_大仕分け.wokoto").replace(
+    ROOM28_START,
+    "\t米俵の重さ >= 20 なら、人形 が 米俵 を 積む。\n\tそうでなく 傷物 なら、人形 が 「傷」 を 札 に 書き入れる。\n\tそうでなければ、人形 が 早見表 の (米俵の産地) を 札 に 書き入れる。\n",
+  );
+  expect(stopReason(heavyFirst)).toMatch(/^\d+つ目の米俵は傷物なので、積みません。『傷』の札を書き入れよう。$/);
 });
 
 test("部屋18：傷物を飛ばさないと、傷物で止まる", () => {
