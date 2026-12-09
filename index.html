@@ -801,33 +801,47 @@
       }
 
       /* お手本（新しい言葉のカード） */
+      /* 窓が小さくても入るように、高さは窓まで。中身は2ページに分け、右の画面は窓の高さに合わせて縮む。 */
       .lesson-sheet {
-        width: min(920px, 94vw);
+        width: min(960px, 94vw);
+        max-height: calc(100vh - 24px);
       }
       .lesson-main {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-        gap: 26px;
-        padding: 24px 28px 20px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 14px 26px;
+        padding: 20px 28px 18px;
+        min-height: 0;
+        overflow: auto;
       }
       #lesson-title {
-        margin: 0 0 14px;
-        padding: 10px 16px;
+        grid-column: 1 / -1;
+        margin: 0;
+        padding: 9px 16px;
         background: var(--editor-background);
         border-left: 2px solid var(--ui-highlight);
         font-family: "BIZ UDGothic", monospace;
-        font-size: 22px;
+        font-size: 19px;
         font-weight: 400;
+        line-height: 1.5;
         letter-spacing: 0;
         color: var(--ui-highlight);
+      }
+      .lesson-page[hidden] {
+        display: none;
       }
       #lesson-explain p {
         margin: 0 0 8px;
         font-size: 15px;
-        line-height: 1.9;
+        line-height: 1.85;
+      }
+      .lesson-page-no {
+        color: var(--ui-highlight);
+        letter-spacing: 0.1em;
       }
       .lesson-code-label {
-        margin: 18px 0 6px;
+        margin: 2px 0 8px;
         color: var(--ui-text-faint);
         font-size: 11px;
         letter-spacing: 0.2em;
@@ -855,9 +869,11 @@
         border-left-color: var(--ui-highlight);
       }
       #lesson-stage {
-        width: 100%;
+        /* 横いっぱい。ただし窓が低いときは、高さに収まるまで縮める（見出し・題・帯のぶんを引いた高さ × 4/3） */
+        width: min(100%, calc((100vh - 290px) * 4 / 3));
         aspect-ratio: 4 / 3;
         align-self: start;
+        justify-self: center;
         background: #0f0d0b;
         border: 1px solid var(--ui-border);
       }
@@ -874,6 +890,9 @@
         height: 34px;
         border: 1px solid var(--ui-border-strong);
         padding: 0 18px;
+      }
+      .lesson-sheet footer .tool[hidden] {
+        display: none;
       }
       .lesson-sheet footer .tool.primary {
         border-color: var(--ui-highlight);
@@ -1039,17 +1058,26 @@
           <span class="sub">本番の前に、お手本の動きを見てみよう</span>
         </header>
         <div class="lesson-main">
+          <h3 id="lesson-title"></h3>
+          <!-- 左は2ページ（説明 → お手本の書き込み）。右の画面は、どちらのページでもずっと動いている。 -->
           <div class="lesson-text">
-            <h3 id="lesson-title"></h3>
-            <div id="lesson-explain"></div>
-            <div class="lesson-code-label">お手本の書き込み</div>
-            <div id="lesson-code"></div>
+            <div class="lesson-page" data-page="1">
+              <div class="lesson-code-label">説明</div>
+              <div id="lesson-explain"></div>
+            </div>
+            <div class="lesson-page" data-page="2" hidden>
+              <div class="lesson-code-label">お手本の書き込み</div>
+              <div id="lesson-code"></div>
+            </div>
           </div>
           <canvas id="lesson-stage"></canvas>
         </div>
         <footer>
-          <span>光っている行が、今動いている文。</span>
+          <span id="lesson-page-no" class="lesson-page-no">1 / 2</span>
+          <span id="lesson-note"></span>
           <span class="spacer"></span>
+          <button id="lesson-prev" class="tool" type="button">◂ 説明</button>
+          <button id="lesson-next" class="tool" type="button">書き込みを見る ▸</button>
           <button id="lesson-again" class="tool" type="button">もう一度</button>
           <button id="lesson-start" class="tool primary" type="button">本番へ</button>
         </footer>

@@ -576,7 +576,7 @@ function openLesson() {
   lessonTitle.textContent = lesson.title;
   lessonExplain.replaceChildren(...lesson.explain.map((line) => Object.assign(document.createElement("p"), { textContent: line })));
   lessonPlayer.open(lesson);
-  document.querySelector<HTMLButtonElement>("#lesson-start")!.focus();
+  showLessonPage(1);
   if (!save.lessonsSeen.includes(lesson.file)) {
     save.lessonsSeen.push(lesson.file);
     persist();
@@ -590,6 +590,24 @@ function openLessonIfNew() {
   }
 }
 
+// カードの左は2ページ（1：説明、2：お手本の書き込み）。窓が小さくても入るように分けている。右の画面はどちらでも動く。
+const lessonPrev = document.querySelector<HTMLButtonElement>("#lesson-prev")!;
+const lessonNext = document.querySelector<HTMLButtonElement>("#lesson-next")!;
+
+function showLessonPage(page: 1 | 2) {
+  for (const each of lessonLayer.querySelectorAll<HTMLElement>(".lesson-page")) {
+    each.hidden = each.dataset.page !== String(page);
+  }
+  document.querySelector("#lesson-page-no")!.textContent = `${page} / 2`;
+  document.querySelector("#lesson-note")!.textContent =
+    page === 1 ? "右の画面で、お手本が動いている。" : "光っている行が、今動いている文。";
+  lessonPrev.hidden = page === 1;
+  lessonNext.hidden = page === 2;
+  (page === 1 ? lessonNext : document.querySelector<HTMLButtonElement>("#lesson-start")!).focus();
+}
+
+lessonPrev.addEventListener("click", () => showLessonPage(1));
+lessonNext.addEventListener("click", () => showLessonPage(2));
 lessonButton.addEventListener("click", openLesson);
 document.querySelector("#lesson-again")!.addEventListener("click", () => lessonPlayer.replay());
 document.querySelector("#lesson-start")!.addEventListener("click", () => closeOverlay());
