@@ -4,6 +4,45 @@
 export const OPEN_MARK = "# ▼ 変えられる";
 export const CLOSE_MARK = "# ▲ ここまで";
 
+// 変えられるところが2つ以上ある部屋では、印に番号と動き方を付ける（「# ▼ 変えられる①（はじめに1回だけ動く）」）。
+// 印の行は、OPEN_MARK で始まっていればよい。後ろの番号と説明（見出し）は regionTitle で取り出す。
+export function isOpenMark(line: string): boolean {
+  return line.trim().startsWith(OPEN_MARK);
+}
+
+// 印の行（始まりか終わり）か。
+export function isMarkLine(line: string): boolean {
+  return isOpenMark(line) || line.trim() === CLOSE_MARK;
+}
+
+// 始まりの印の後ろに付けた見出し（「①（はじめに1回だけ動く）」）。付けていなければ空。
+export function regionTitle(line: string): string {
+  return isOpenMark(line) ? line.trim().slice(OPEN_MARK.length).trim() : "";
+}
+
+// 部屋の説明の囲み。「# ▼ 部屋の説明」から「# ▲ ここまで」まで。変えられないが、薄くせず目立たせる。
+export const EXPLAIN_MARK = "# ▼ 部屋の説明";
+
+// 部屋の説明の囲みが、何行目から何行目までか（1 から数える。印の行も含む）。閉じる印がなければ、文の終わりまで。
+export function findExplains(text: string): { first: number; last: number }[] {
+  const found: { first: number; last: number }[] = [];
+  const lines = text.split("\n");
+  let open: number | null = null;
+  lines.forEach((line, i) => {
+    const mark = line.trim();
+    if (open === null && mark === EXPLAIN_MARK) {
+      open = i + 1;
+    } else if (open !== null && mark === CLOSE_MARK) {
+      found.push({ first: open, last: i + 1 });
+      open = null;
+    }
+  });
+  if (open !== null) {
+    found.push({ first: open, last: lines.length });
+  }
+  return found;
+}
+
 // 変えられる範囲（文字の位置）。from は最初の行の頭、end は最後の行の終わり（改行の手前）。
 // 書き換えは from から end までの中だけ（end の改行と、印の行は変えられない）。
 export type Region = { from: number; end: number };
@@ -16,7 +55,7 @@ export function findRegions(text: string): Region[] {
   for (const line of text.split("\n")) {
     const lineEnd = at + line.length;
     const mark = line.trim();
-    if (open === null && mark === OPEN_MARK) {
+    if (open === null && isOpenMark(mark)) {
       open = lineEnd + 1;
     } else if (open !== null && mark === CLOSE_MARK) {
       // 印どうしが隣り合っていても、範囲は空のまま1つ数える（その場所に打てるように）。
@@ -51,7 +90,7 @@ export function lockedSections(text: string): Section[] {
     at += line.length + 1;
   }
   const isComment = (line: string) => line.trim().startsWith("#");
-  const isMark = (line: string) => line.trim() === OPEN_MARK || line.trim() === CLOSE_MARK;
+  const isMark = isMarkLine;
   const sections: Section[] = [];
   for (let i = 0; i < lines.length; i++) {
     const heading = lines[i];

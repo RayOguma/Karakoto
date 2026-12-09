@@ -19,11 +19,11 @@ import { codeFolding, foldEffect, foldGutter, foldService, indentUnit } from "@c
 import { colorRanges } from "wokoto";
 import { COLOR_CLASSES } from "./colors";
 import { insertNewline, insertTab, removeTab, toggleComment } from "./editing";
-import { CLOSE_MARK, findRegions, findValues, insideRegion, lockedSections, OPEN_MARK } from "./regions";
+import { findExplains, findRegions, findValues, insideRegion, isMarkLine, lockedSections } from "./regions";
 
-// 印の行（# ▼ 変えられる、# ▲ ここまで）の数。
+// 印の行（# ▼ 変えられる（①などの見出し付きも）、# ▲ ここまで）の数。
 function markCount(text: string): number {
-  return text.split("\n").filter((line) => line.trim() === OPEN_MARK || line.trim() === CLOSE_MARK).length;
+  return text.split("\n").filter(isMarkLine).length;
 }
 
 // 変えられるところの外を書き換えようとしたら、取り消す。
@@ -46,19 +46,26 @@ export const lockFilter = EditorState.transactionFilter.of((tr) => {
   return ok ? tr : [];
 });
 
-// ---- 行の見た目：変えられる行、印の行、鍵の行 ----
+// ---- 行の見た目：変えられる行、印の行、部屋の説明、鍵の行 ----
 
 const editableLine = Decoration.line({ class: "nk-editable" });
 const markLine = Decoration.line({ class: "nk-mark" });
+const explainLine = Decoration.line({ class: "nk-explain" });
+const explainMarkLine = Decoration.line({ class: "nk-explain nk-explain-mark" });
 const lockedLine = Decoration.line({ class: "nk-locked" });
 
 function lineDecorations(state: EditorState): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
-  const regions = findRegions(state.doc.toString());
+  const text = state.doc.toString();
+  const regions = findRegions(text);
+  const explains = findExplains(text);
   for (let n = 1; n <= state.doc.lines; n++) {
     const line = state.doc.line(n);
     const mark = line.text.trim();
-    if (mark === OPEN_MARK || mark === CLOSE_MARK) {
+    const explain = explains.find((each) => each.first <= n && n <= each.last);
+    if (explain) {
+      builder.add(line.from, line.from, n === explain.first || n === explain.last ? explainMarkLine : explainLine);
+    } else if (isMarkLine(mark)) {
       builder.add(line.from, line.from, markLine);
     } else if (regions.some((region) => region.from <= line.from && line.to <= region.end)) {
       builder.add(line.from, line.from, editableLine);
@@ -122,6 +129,11 @@ const theme = EditorView.theme({
   ".nk-editable": { backgroundColor: "color-mix(in srgb, var(--ui-highlight) 12%, transparent)", boxShadow: "inset 3px 0 0 var(--ui-highlight)" },
   ".nk-mark": { backgroundColor: "color-mix(in srgb, var(--ui-highlight) 22%, transparent)", boxShadow: "inset 3px 0 0 var(--ui-highlight)" },
   ".nk-mark .nk-comment": { color: "var(--ui-highlight)", fontStyle: "normal", fontWeight: "bold" },
+  // 部屋の説明の囲み。変えられないが薄くしない。変えられる行（金茶）と見分けられるよう、字の色を薄く混ぜた地と線。
+  ".nk-explain": { backgroundColor: "color-mix(in srgb, var(--ui-text) 7%, transparent)", boxShadow: "inset 3px 0 0 var(--ui-text-muted)" },
+  ".nk-explain .nk-comment": { color: "var(--ui-text)", fontStyle: "normal" },
+  ".nk-explain-mark": { backgroundColor: "color-mix(in srgb, var(--ui-text) 13%, transparent)" },
+  ".nk-explain-mark .nk-comment": { fontWeight: "bold" },
   ".nk-pen": { color: "var(--ui-highlight)", padding: "0 4px" },
   ".nk-subject": { color: "var(--role-subject)" },
   ".nk-object": { color: "var(--role-object)" },
@@ -334,11 +346,18 @@ export function createCodeEditor(parent: HTMLElement, onChange: () => void, mode
         return;
       }
       // 鍵のまとまりを畳み、最初の変えられる行へ移る（下までスクロールしなくて済むように）。
+      // 部屋の説明の囲みがあれば、その頭を画面の上にそろえる（説明と変えられる行が一緒に見える）。
       const first = findRegions(text)[0];
+      const explain = findExplains(text)[0];
+      const scrollTo = explain
+        ? EditorView.scrollIntoView(view.state.doc.line(explain.first).from, { y: "start", yMargin: 12 })
+        : first
+          ? EditorView.scrollIntoView(first.from, { y: "center" })
+          : null;
       view.dispatch({
         effects: [
           ...lockedSections(text).map((section) => foldEffect.of({ from: section.from, to: section.to })),
-          ...(first ? [EditorView.scrollIntoView(first.from, { y: "center" })] : []),
+          ...(scrollTo ? [scrollTo] : []),
         ],
         selection: first ? { anchor: first.from } : undefined,
       });

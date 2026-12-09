@@ -66,8 +66,11 @@ const ROOM7_ANSWER =
 
 // 部屋8（箱に詰める）：書き込めるところが2つ（繰り返しの前と中）。はじめは前が変数の案内のコメントだけで、中は詰めるだけ。
 // 答えは、前で 入れた数 を 0 にし、中で 3 なら箱を替えて 0 に戻す。中だけ変えると名前がまだない間違いになるので、まとめて1つの書き換えにする。
-const ROOM8_LOOP = "並んだ反物 を 1つずつ 反物の色 に 入れて 繰り返す：\n\t# ▼ 変えられる\n";
-const room8 = (before: string, inside: string) => "# ▼ 変えられる\n" + before + "# ▲ ここまで\n" + ROOM8_LOOP + inside;
+const ROOM8_LOOP =
+  "# ↓ ここから字下げした行が「繰り返しの中」。反物1本ごとに1回ずつ動く\n" +
+  "並んだ反物 を 1つずつ 反物の色 に 入れて 繰り返す：\n\t# ▼ 変えられる②（繰り返しの中。反物1本ごとに動く）\n";
+const room8 = (before: string, inside: string) =>
+  "# ▼ 変えられる①（はじめに1回だけ動く。繰り返しの外）\n" + before + "# ▲ ここまで\n" + ROOM8_LOOP + inside;
 // 繰り返しの前には、変数を作れることと教科書の場所を教えるコメントだけがある。
 const ROOM8_GUIDE =
   "# ここには、変数を作る文を書ける（反物を詰める前に、1回だけ動く）。\n" +
@@ -145,9 +148,12 @@ const ROOM19_ANSWER = ROOM19_START + "\t帳面 に 米俵の重さ を 入れる
 const ROOM20_START = "\t米俵の重さ >= 20 なら、人形 が 米俵 を 積む。\n";
 const ROOM20_ANSWER = "\t米俵の重さ = 重さの一覧 の 最大 なら、人形 が 米俵 を 積む。\n";
 const ROOM21_START = "人形 が 重さの一覧 を 渡す。\n";
-const ROOM21_ANSWER = "棚 は 重さの一覧 の うち、それ >= 10 の もの。\n棚 を 小さい順 に 並べ替える。\n人形 が 棚 を 渡す。\n";
-const ROOM22_START = "# はじめに1回だけ動く（米俵を見て回る前）\n# ▼ 変えられる\n# ▲ ここまで\n";
-const ROOM22_BEFORE = "# はじめに1回だけ動く（米俵を見て回る前）\n# ▼ 変えられる\n早見表 の 「山村」 を 「五の蔵」 に する。\n早見表 の 「川村」 を 「六の蔵」 に する。\n# ▲ ここまで\n";
+const ROOM21_ANSWER = "選んだ重さ は 重さの一覧 の うち、それ >= 10 の もの。\n選んだ重さ を 小さい順 に 並べ替える。\n人形 が 選んだ重さ を 渡す。\n";
+// 変えられるところが2つ以上ある部屋の、繰り返しの前（①）の印。
+const BEFORE_MARK = "# ▼ 変えられる①（はじめに1回だけ動く。繰り返しの外）\n";
+// 中身が空の変えられるところには、打つための空の行が1つある
+const ROOM22_START = BEFORE_MARK + "\n# ▲ ここまで\n";
+const ROOM22_BEFORE = BEFORE_MARK + "早見表 の 「山村」 を 「五の蔵」 に する。\n早見表 の 「川村」 を 「六の蔵」 に する。\n# ▲ ここまで\n";
 const ROOM22_INSIDE = "\t米俵の産地 = 「東村」 なら、人形 が 「一の蔵」 を 札 に 書き入れる。\n";
 const ROOM23_START = "人形 が 暗号 の 1文字目 を 向く。\n人形 が 歩く。\n";
 const ROOM23_ANSWER =
@@ -159,7 +165,7 @@ const ROOM25_ANSWER =
   "\t試す：\n\t\t(米俵の字 を 数 に 変える) >= 20 なら、人形 が 米俵 を 積む。\n\tうまくいかなかったら：\n\t\t人形 が 「量り直し」 を 札 に 書き入れる。\n";
 const ROOM26_START = "人形 が 道のり の 1番目 の 「向き」 を 向く。\n人形 が 歩く。\n";
 const ROOM26_ANSWER = "道のり を 1つずつ 区間 に 入れて 繰り返す：\n\t人形 が 区間 の 「向き」 を 向く。\n\t(区間 の 「歩数」) 回 繰り返す：\n\t\t人形 が 歩く。\n";
-const ROOM27_BEFORE = "# はじめに1回だけ動く（米俵を見て回る前）\n# ▼ 変えられる\n# ▲ ここまで\n";
+const ROOM27_BEFORE = BEFORE_MARK + "\n# ▲ ここまで\n";
 const ROOM27_INSIDE = "\t人形 が この箱 の 「米」 + 「俵」 を 札 に 書き入れる。\n";
 const ROOM27_COUNT =
   "入れ物 から 米を数える とは：\n\t米の数 を 入れ物 の 「米」 に する。\n\t入れ物 の 「中の箱」 を 1つずつ 小箱 に 入れて 繰り返す：\n\t\t米の数 を 米の数 + (小箱 から 米を数える) に する。\n\t米の数 を 返す。\n";
@@ -214,7 +220,7 @@ const answers: Record<string, { changes: [string, string][]; timeout?: number }>
   // いちばん重い（重さの一覧の最大）なら積む。
   "20_いちばん重い.wokoto": { changes: [[ROOM20_START, ROOM20_ANSWER]] },
   // 10 から上だけにして、軽い順に並べて渡す。
-  "21_軽い順の棚.wokoto": { changes: [[ROOM21_START, ROOM21_ANSWER]] },
+  "21_軽い順の一覧.wokoto": { changes: [[ROOM21_START, ROOM21_ANSWER]] },
   // 早見表に 山村・川村 を書き足し、今の米俵の村で引く。
   "22_村の早見表.wokoto": { changes: [[ROOM22_START, ROOM22_BEFORE], [ROOM22_INSIDE, "\t人形 が 早見表 の (米俵の産地) を 札 に 書き入れる。\n"]] },
   // 暗号を「、」で区切り、1枚ずつ向いて、2文字目の数だけ歩く。
@@ -348,8 +354,8 @@ test("部屋20：20 からを全部積むと、いちばん重い米俵でない
 });
 
 test("部屋21：10 より軽い重さも入れて渡すと止まる", () => {
-  const sorted = stageText("21_軽い順の棚.wokoto").replace(ROOM21_START, "重さの一覧 を 小さい順 に 並べ替える。\n" + ROOM21_START);
-  expect(stopReason(sorted)).toMatch(/^渡した一覧は『.+』です。10 から上の重さを、軽い順に並べると『.+』です。$/);
+  const sorted = stageText("21_軽い順の一覧.wokoto").replace(ROOM21_START, "重さの一覧 を 小さい順 に 並べ替える。\n" + ROOM21_START);
+  expect(stopReason(sorted)).toMatch(/^渡した一覧は『.+』です。10以上の重さを、軽い順に並べると『.+』です。$/);
 });
 
 test("部屋24：いつも「中」を返すと、ちがう等級の米俵で、返した値と正しい値を教えて止まる", () => {

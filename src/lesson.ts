@@ -3,7 +3,7 @@
 // カードの中の小さな画面で、お手本の文どおりに人形が動く（見るだけ）。動かしている行を光らせ、終わったら少し待ってくり返す。
 
 import { check, createGame, type GameState, parse, render, STEP_SECONDS, step, tokenize } from "wokoto";
-import { findRegions, type Region } from "./regions";
+import { findRegions, type Region, regionTitle } from "./regions";
 import { coloredHtml, wordsOf } from "./words";
 
 export type Lesson = {
@@ -46,9 +46,15 @@ export function readLesson(file: string, text: string): Lesson {
   return { file, title, explain, text, code: parts.join("\n"), codeFrom: regions[0]?.from ?? 0, regions, regionLines };
 }
 
-// 変えられるところがいくつかあるときの、カードの見出し。▼ の上の行がコメントならそれ（「はじめに1回だけ動く」など）、なければ繰り返しの中。
+// 変えられるところがいくつかあるときの、カードの見出し。
+// ▼ の印に見出しがあればそれ（「変えられる①（はじめに1回だけ動く）」）。
+// なければ、▼ の上の行がコメントならそれ（「はじめに1回だけ動く」など）、それもなければ繰り返しの中。
 function regionLabel(text: string, region: Region): string {
   const lines = text.slice(0, region.from).split("\n");
+  const title = regionTitle(lines[lines.length - 2] ?? "");
+  if (title !== "") {
+    return `変えられる${title}`;
+  }
   const above = (lines[lines.length - 3] ?? "").trim();
   return above.startsWith("#") && !above.startsWith("# ----") ? above.replace(/^#\s*/, "") : "1つごとに動く（繰り返しの中）";
 }
@@ -121,16 +127,8 @@ export function createLessonPlayer(options: {
     options.code.replaceChildren(...lines);
   }
 
-  // 仮のステージの部屋（地図）のところだけを、カードの画面いっぱいに大きく描く。
+  // カードの小さな画面に、お手本のゲームを描く。
   function draw(game: GameState) {
-    const v = game.variables;
-    const cell = Number(v.get("マス") ?? 48);
-    const left = Number(v.get("左はし") ?? 0);
-    const bottom = Number(v.get("下はし") ?? 0);
-    const width = Number(v.get("列数") ?? 16) * cell;
-    const height = Number(v.get("段数") ?? 9) * cell;
-    const top = game.screen.height - bottom - height;
-    const pad = 12;
     const canvas = options.canvas;
     const pixel = window.devicePixelRatio || 1;
     const shownWidth = canvas.clientWidth || 360;
@@ -139,15 +137,7 @@ export function createLessonPlayer(options: {
       canvas.width = Math.round(shownWidth * pixel);
       canvas.height = Math.round(shownHeight * pixel);
     }
-    const scale = Math.min(canvas.width / (width + pad * 2), canvas.height / (height + pad * 2));
-    const offsetX = (canvas.width - (width + pad * 2) * scale) / 2;
-    const offsetY = (canvas.height - (height + pad * 2) * scale) / 2;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#0f0d0b";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(scale, 0, 0, scale, offsetX - (left - pad) * scale, offsetY - (top - pad) * scale);
-    ctx.imageSmoothingEnabled = false;
-    render(ctx, game, { selected: null, linked: [], selectedText: null, linkedTexts: [], editing: null, pointer: null }, false, options.imageOf);
+    drawLessonStage(ctx, game, canvas.width, canvas.height, options.imageOf);
   }
 
   // 今動かしている手の行を光らせる。
@@ -209,4 +199,35 @@ export function createLessonPlayer(options: {
       demo = null;
     },
   };
+}
+
+// お手本の部屋（地図）のところだけを、幅 width・高さ height の絵の中いっぱいに大きく描く。
+// 部屋の外（画面の上に出る表や早見表、画面の下に書く巻物など）も見せたいときは、お手本の文で
+// 「上まで見せる」「下まで見せる」を 真 にすると、画面の上の端・下の端まで広げて描く。
+export function drawLessonStage(
+  ctx: CanvasRenderingContext2D,
+  game: GameState,
+  width: number,
+  height: number,
+  imageOf: Parameters<typeof render>[4],
+) {
+  const v = game.variables;
+  const cell = Number(v.get("マス") ?? 48);
+  const left = Number(v.get("左はし") ?? 0);
+  const roomBottom = Number(v.get("下はし") ?? 0);
+  const roomWidth = Number(v.get("列数") ?? 16) * cell;
+  const roomHeight = Number(v.get("段数") ?? 9) * cell;
+  const roomTop = game.screen.height - roomBottom - roomHeight;
+  const top = v.get("上まで見せる") === true ? 0 : roomTop;
+  const shownHeight = (v.get("下まで見せる") === true ? game.screen.height : roomTop + roomHeight) - top;
+  const pad = 12;
+  const scale = Math.min(width / (roomWidth + pad * 2), height / (shownHeight + pad * 2));
+  const offsetX = (width - (roomWidth + pad * 2) * scale) / 2;
+  const offsetY = (height - (shownHeight + pad * 2) * scale) / 2;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#0f0d0b";
+  ctx.fillRect(0, 0, width, height);
+  ctx.setTransform(scale, 0, 0, scale, offsetX - (left - pad) * scale, offsetY - (top - pad) * scale);
+  ctx.imageSmoothingEnabled = false;
+  render(ctx, game, { selected: null, linked: [], selectedText: null, linkedTexts: [], editing: null, pointer: null }, false, imageOf);
 }
