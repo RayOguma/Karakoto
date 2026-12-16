@@ -350,6 +350,11 @@ test("部屋29：向きの番号（数）を向かせると、向けないこと
   expect(stopReason(number)).toBe("人形が向けるのは、右・左・上・下 だけです（2 は向けません）。");
 });
 
+test("部屋30：数を向かせると、向けないことを教えて止まる", () => {
+  const number = stageText("30_最後の蔵.wokoto").replace(ROOM30_START, "人形 が 3 を 向く。\n人形 が 歩く。\n");
+  expect(stopReason(number)).toBe("人形が向けるのは、右・左・上・下 だけです（3 は向けません）。");
+});
+
 test("部屋19：帳面が空のまま渡すと、答えの一覧を教えて止まる", () => {
   expect(stopReason(stageText("19_帳面に付ける.wokoto"))).toMatch(/^渡した一覧は『』です。傷のない米俵の重さを、左から順に並べると『[\d、]+』です。$/);
 });
