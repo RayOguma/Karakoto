@@ -345,6 +345,11 @@ test("部屋17：見つけるたびに積むと、2つ目の重い米俵で止�
   expect(stopReason(every)).toMatch(/^荷車に積むのは、最初に見つけた重い米俵1つだけです/);
 });
 
+test("部屋29：向きの番号（数）を向かせると、向けないことを教えて止まる", () => {
+  const number = stageText("29_見えない迷路.wokoto").replace(ROOM29_START, ROOM29_ANSWER.replace("人形 が 向きたち の 向き番号 番目 を 向く。\n", "人形 が 向き番号 を 向く。\n"));
+  expect(stopReason(number)).toBe("人形が向けるのは、右・左・上・下 だけです（2 は向けません）。");
+});
+
 test("部屋19：帳面が空のまま渡すと、答えの一覧を教えて止まる", () => {
   expect(stopReason(stageText("19_帳面に付ける.wokoto"))).toMatch(/^渡した一覧は『』です。傷のない米俵の重さを、左から順に並べると『[\d、]+』です。$/);
 });
