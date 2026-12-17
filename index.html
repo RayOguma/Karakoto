@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>からこと</title>
+    <style>@font-face{font-family:Shippori Mincho;src:url(fonts/ShipporiMincho-Bold.ttf)format("truetype");font-weight:700;font-display:swap}@font-face{font-family:Zen Kaku Gothic New;src:url(fonts/ZenKakuGothicNew-Medium.ttf)format("truetype");font-weight:500;font-display:swap}@font-face{font-family:BIZ UDGothic;src:url(fonts/BIZUDGothic-Regular.ttf)format("truetype");font-weight:400;font-display:swap}:root{--mincho:"Shippori Mincho", "Yu Mincho", serif;--gothic:"Zen Kaku Gothic New", "Yu Gothic UI", sans-serif;--shu:#c0392b}*{box-sizing:border-box}html,body{background:var(--ui-ground);height:100%;color:var(--ui-text);font-family:var(--gothic);letter-spacing:.04em;margin:0;font-size:14px;font-weight:500;overflow:hidden}b,strong{color:var(--ui-highlight);font-weight:500}#app{flex-direction:column;height:100%;display:flex}button{font:inherit;color:inherit;letter-spacing:inherit}#stage{background:var(--ui-ground);flex:none;justify-content:center;display:flex;position:relative}#game{height:var(--game-height,55vh);flex:none;max-height:56.25vw;display:block}body.menu #stage{align-items:center;height:100vh}body.menu #game{height:100vh}body.menu #editor-pane,body.menu #splitter,body.menu #hint-panel{display:none}#splitter{cursor:row-resize;background:var(--ui-border-strong);flex:none;height:6px}#splitter:hover,#splitter.dragging{background:var(--ui-highlight)}#game:focus{outline:none}#start{color:var(--ui-text);font-family:var(--mincho);letter-spacing:.4em;cursor:pointer;background:#0f0d0bb8;border:none;justify-content:center;align-items:center;font-size:22px;font-weight:700;display:flex;position:absolute;inset:0}#start[hidden],#cleared[hidden],#problems[hidden]{display:none}#cleared{border:1px solid var(--ui-highlight);background:#0f0d0be6;align-items:center;gap:18px;padding:12px 14px 12px 16px;animation:.35s ease-out rise;display:flex;position:absolute;bottom:9%;left:50%;transform:translate(-50%)}.seal{background:var(--shu);color:linen;width:44px;height:44px;font-family:var(--mincho);place-items:center;font-size:28px;font-weight:700;animation:.4s cubic-bezier(.2,1.6,.4,1) both stamp;display:grid;transform:rotate(-8deg)}.cleared-text{font-family:var(--mincho);letter-spacing:.2em;font-size:18px;font-weight:700}#cleared-star{letter-spacing:.08em;color:var(--ui-text-faint);font-size:13px}#cleared-star.got{font-family:var(--mincho);font-size:16px;font-weight:700}#cleared .tool{border:1px solid var(--ui-highlight);height:34px;color:var(--ui-highlight)}#cleared .tool:hover{background:var(--ui-highlight);color:var(--ui-ground)}@keyframes stamp{0%{opacity:0;transform:rotate(-8deg)scale(2.2)}}@keyframes rise{0%{opacity:0;transform:translate(-50%,8px)}}#editor-pane{background:var(--ui-panel);flex-direction:column;flex:auto;min-height:0;display:flex}#tabs{background:var(--ui-panel-2);border-bottom:1px solid var(--ui-border);flex:none;align-items:stretch;height:40px;display:flex}.tab{background:var(--editor-background);border-top:1px solid var(--ui-highlight);border-right:1px solid var(--ui-border);color:var(--ui-text);font-family:var(--mincho);letter-spacing:.08em;align-items:center;gap:10px;padding:0 20px;font-weight:700;display:flex}.tab .dot{background:var(--ui-highlight);visibility:hidden;width:6px;height:6px;transform:rotate(45deg)}.tab.changed .dot{visibility:visible}#tabs .spacer{flex:1}.tool{border:none;border-left:1px solid var(--ui-border);color:var(--ui-text-muted);letter-spacing:.12em;cursor:pointer;background:0 0;align-items:center;gap:6px;padding:0 16px;transition:color .15s,background .15s;display:flex}.tool:hover{background:var(--ui-hover);color:var(--ui-highlight)}.tool:disabled{opacity:.4;cursor:default}#code{flex:auto;min-height:0;overflow:hidden}#hint-panel{background:var(--ui-panel-2);border-left:2px solid var(--ui-highlight);flex-direction:column;flex:1 1 0;align-self:stretch;gap:10px;min-width:240px;max-width:440px;padding:12px 12px 12px 16px;display:flex;overflow:auto}#hint-panel[hidden],.tool[hidden]{display:none}#hint-list{counter-reset:hint;margin:0;padding-left:4.2em;line-height:1.8}#hint-list li{counter-increment:hint}#hint-list li::marker{content:"ヒント" counter(hint) "　";color:var(--ui-highlight)}.hint-buttons{flex-wrap:wrap;gap:6px;display:flex}.hint-buttons .tool{border:1px solid var(--ui-border-strong);padding:4px 12px}#problems{background:var(--ui-panel-2);border-top:1px solid var(--ui-border);flex:none;max-height:30%;margin:0;padding:6px 0;list-style:none;overflow:auto}#problems li{color:var(--ui-text);cursor:pointer;padding:4px 18px}#problems li:hover{background:var(--ui-hover)}#problems li:before{content:"";background:var(--ui-error);width:6px;height:6px;margin:0 10px 2px 0;display:inline-block;transform:rotate(45deg)}#problems .line{color:var(--ui-text-faint);margin-left:8px}#status{background:var(--ui-panel-2);border-top:1px solid var(--ui-border);height:26px;color:var(--ui-text-faint);letter-spacing:.08em;flex:none;align-items:center;gap:22px;padding:0 16px;font-size:12px;display:flex}#status .spacer{flex:1}#status-problems.bad{color:var(--ui-error)}#status-star.got,#cleared-star.got{color:var(--ui-highlight)}.brand{font-family:var(--mincho);color:var(--ui-text-muted);letter-spacing:.2em;font-weight:700}#settings,#tutorial{background:#0a0807c7;justify-content:center;align-items:center;display:flex;position:fixed;inset:0}#settings{z-index:10}#tutorial{z-index:20}#settings[hidden],#tutorial[hidden],#tutorial .page[hidden]{display:none}#settings .dialog{background:var(--ui-panel);border:1px solid var(--ui-border-strong);flex-direction:column;width:min(760px,92vw);height:min(540px,86vh);display:flex;overflow:hidden}#settings header{background:var(--ui-panel-2);border-bottom:1px solid var(--ui-border);align-items:stretch;height:48px;padding-left:22px;display:flex}#settings header .title{font-family:var(--mincho);letter-spacing:.3em;align-items:center;font-size:18px;font-weight:700;display:flex}#settings header .spacer{flex:1}#save-note{color:var(--ui-text-muted);align-items:center;margin-right:10px;font-size:12px;display:flex}#settings-code{flex:auto;min-height:0;overflow:hidden}#settings-problems{color:var(--ui-error);background:var(--ui-panel-2);border-top:1px solid var(--ui-border);margin:0;padding:6px 22px;list-style:none}#settings-problems[hidden]{display:none}.tutorial-card{background:var(--ui-panel);border:1px solid var(--ui-border-strong);outline:1px solid var(--ui-border);outline-offset:-7px;flex-direction:column;width:min(620px,92vw);min-height:380px;padding:30px 36px 18px;font-size:15px;line-height:1.9;display:flex}.tutorial-card h2{font-family:var(--mincho);letter-spacing:.15em;color:var(--ui-text);align-items:center;gap:14px;margin:0 0 14px;font-size:22px;font-weight:700;display:flex}.tutorial-card h2:after{content:"";background:linear-gradient(to right, var(--ui-highlight), transparent);flex:1;height:1px}.tutorial-card p{margin:0 0 8px}.tutorial-card .page{flex:1}.tutorial-card ul{margin:0;padding-left:1.1em}.tutorial-card li::marker{color:var(--ui-highlight)}.tutorial-card .pen{color:var(--ui-highlight)}.tutorial-card .lock{background:var(--ui-hover);border:1px solid var(--ui-border);padding:0 8px;font-size:.9em}.tutorial-card .example{background:var(--editor-background);border-left:2px solid var(--ui-highlight);letter-spacing:0;margin:0 0 12px;padding:12px 16px;font-family:BIZ UDGothic,monospace;font-size:18px}.r-object{color:var(--role-object)}.r-amount{color:var(--role-amount)}.r-action{color:var(--role-action)}.tutorial-card footer{border-top:1px solid var(--ui-border);color:var(--ui-text-faint);letter-spacing:.2em;align-items:center;gap:8px;margin-top:18px;padding-top:14px;font-size:12px;display:flex}.tutorial-card footer .spacer{flex:1}.tutorial-card footer .tool{border:1px solid var(--ui-border-strong);height:34px;padding:0 18px}.tutorial-card footer #tutorial-next{border-color:var(--ui-highlight);color:var(--ui-highlight)}.tutorial-card footer #tutorial-next:hover{background:var(--ui-highlight);color:var(--ui-ground)}code.inline{background:var(--editor-background);border:1px solid var(--ui-border);letter-spacing:0;padding:1px 6px;font-family:BIZ UDGothic,monospace}.layer{z-index:15;background:#0a0807c7;justify-content:center;align-items:center;display:flex;position:fixed;inset:0}.layer[hidden]{display:none}.sheet{background:var(--ui-panel);border:1px solid var(--ui-border-strong);outline:1px solid var(--ui-border);outline-offset:-7px;flex-direction:column;display:flex}.sheet>header{border-bottom:1px solid var(--ui-border);align-items:stretch;gap:14px;height:52px;padding-left:26px;display:flex}.sheet>header .title{font-family:var(--mincho);letter-spacing:.25em;align-items:center;font-size:19px;font-weight:700;display:flex}.sheet>header .sub{color:var(--ui-text-faint);letter-spacing:.15em;align-items:center;font-size:12px;display:flex}.sheet>header .spacer,.sheet>footer .spacer{flex:1}.sheet>header .tool{border:1px solid var(--ui-border-strong);margin:8px 8px 8px 0}.book-sheet{width:min(1080px,94vw);height:min(780px,90vh)}.book-main{flex:1;min-height:0;display:flex}#book-toc{border-right:1px solid var(--ui-border);background:var(--ui-panel-2);flex:0 0 220px;padding:14px 0;overflow:auto}#book-toc button{width:100%;color:var(--ui-text-muted);text-align:left;cursor:pointer;background:0 0;border:none;border-left:2px solid #0000;padding:9px 22px;font-size:13px;line-height:1.5;display:block}#book-toc button:hover{color:var(--ui-text);background:var(--ui-hover)}#book-toc button.current{color:var(--ui-highlight);border-left-color:var(--ui-highlight);background:var(--ui-raised)}#book-body{flex:1;padding:30px 48px 60px;font-size:15px;line-height:1.95;overflow:auto}#book-body h1,#book-body h2,#book-body h3{font-family:var(--mincho);letter-spacing:.1em;font-weight:700;line-height:1.5}#book-body h1{border-bottom:1px solid var(--ui-highlight);margin:0 0 24px;padding-bottom:14px;font-size:28px}#book-body h2{color:var(--ui-text);margin:40px 0 14px;font-size:20px}#book-body h2:before{content:"";background:var(--ui-highlight);width:7px;height:7px;margin:0 12px 4px 0;display:inline-block;transform:rotate(45deg)}#book-body h3{color:var(--ui-highlight);margin:28px 0 10px;font-size:16px}#book-body p,#book-body ul,#book-body ol{margin:0 0 14px}#book-body li::marker{color:var(--ui-highlight)}#book-body a{color:var(--ui-highlight);border-bottom:1px solid color-mix(in srgb, var(--ui-highlight) 40%, transparent);text-decoration:none}#book-body code{background:var(--editor-background);border:1px solid var(--ui-border);letter-spacing:0;padding:1px 5px;font-family:BIZ UDGothic,monospace;font-size:.92em}#book-body pre.code{background:var(--editor-background);border:1px solid var(--ui-border);border-left:2px solid var(--ui-highlight);letter-spacing:0;tab-size:4;margin:0 0 18px;padding:14px 18px;font-family:BIZ UDGothic,monospace;font-size:15px;line-height:1.7;position:relative;overflow:auto}#book-body pre.code code{font-size:inherit;background:0 0;border:none;padding:0}#book-body pre.code.output{border-left-color:var(--ui-text-faint);color:var(--ui-text-muted);padding-top:26px}#book-body .code-label{font-family:var(--gothic);color:var(--ui-text-faint);letter-spacing:.2em;font-size:11px;position:absolute;top:4px;left:18px}#book-body table{border-collapse:collapse;margin:0 0 18px;font-size:14px}#book-body th,#book-body td{border:1px solid var(--ui-border);vertical-align:top;padding:6px 14px}#book-body th{background:var(--ui-panel-2);color:var(--ui-text-muted);font-weight:500}#book-body blockquote{border-left:2px solid var(--ui-border-strong);color:var(--ui-text-muted);margin:0 0 16px;padding:8px 18px}#book-body strong{color:var(--ui-text);border-bottom:1px solid var(--ui-highlight)}.words-sheet{width:min(680px,92vw);max-height:86vh}.words-sheet .lead{color:var(--ui-text-muted);margin:18px 30px 6px;font-size:13px;line-height:1.8}#words-list{margin:0;padding:8px 30px 18px;list-style:none;overflow:auto}#words-list li{border-bottom:1px solid var(--ui-border);grid-template-columns:auto 1fr auto;align-items:baseline;gap:6px 22px;padding:14px 0;display:grid}#words-list code{background:var(--editor-background);border-left:2px solid var(--ui-highlight);letter-spacing:0;white-space:nowrap;padding:6px 12px;font-family:BIZ UDGothic,monospace;font-size:17px}#words-list .note{line-height:1.7}#words-list .room{color:var(--ui-text-faint);letter-spacing:.1em;font-size:12px}.words-sheet footer{border-top:1px solid var(--ui-border);color:var(--ui-text-faint);align-items:center;gap:10px;padding:10px 10px 10px 30px;font-size:12px;display:flex}.words-sheet footer .tool{border:1px solid var(--ui-border-strong);height:32px}.lesson-sheet{width:min(960px,94vw);max-height:calc(100vh - 24px)}.lesson-main{grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px 26px;min-height:0;padding:20px 28px 18px;display:grid;overflow:auto}#lesson-title{background:var(--editor-background);border-left:2px solid var(--ui-highlight);letter-spacing:0;color:var(--ui-highlight);grid-column:1/-1;margin:0;padding:9px 16px;font-family:BIZ UDGothic,monospace;font-size:19px;font-weight:400;line-height:1.5}.lesson-page[hidden]{display:none}#lesson-explain p{margin:0 0 8px;font-size:15px;line-height:1.85}.lesson-page-no{color:var(--ui-highlight);letter-spacing:.1em}.lesson-code-label{color:var(--ui-text-faint);letter-spacing:.2em;margin:2px 0 8px;font-size:11px}#lesson-code{background:var(--editor-background);border:1px solid var(--ui-border);letter-spacing:0;white-space:pre-wrap;tab-size:2;padding:8px 0;font-family:BIZ UDGothic,monospace;font-size:15px;line-height:1.8}.lesson-line{text-indent:-2em;border-left:3px solid #0000;padding:0 14px 0 calc(14px + 2em);transition:background .15s}.lesson-line.current{background:color-mix(in srgb, var(--ui-highlight) 18%, transparent);border-left-color:var(--ui-highlight)}#lesson-stage{aspect-ratio:4/3;border:1px solid var(--ui-border);background:#0f0d0b;place-self:start center;width:min(100%,133.333vh - 386.667px)}.lesson-sheet footer{border-top:1px solid var(--ui-border);color:var(--ui-text-faint);align-items:center;gap:10px;padding:10px 10px 10px 28px;font-size:12px;display:flex}.lesson-sheet footer .tool{border:1px solid var(--ui-border-strong);height:34px;padding:0 18px}.lesson-sheet footer .tool[hidden]{display:none}.lesson-sheet footer .tool.primary{border-color:var(--ui-highlight);color:var(--ui-highlight)}.lesson-sheet footer .tool.primary:hover{background:var(--ui-highlight);color:var(--ui-ground)}.nk-subject{color:var(--role-subject)}.nk-object{color:var(--role-object)}.nk-partner{color:var(--role-partner)}.nk-place{color:var(--role-place)}.nk-amount{color:var(--role-amount)}.nk-action{color:var(--role-action)}.nk-condition{font-weight:700}.nk-comment{color:var(--editor-comment)}</style>
+    <script type="module" crossorigin src="./assets/index-CI-sGSMf.js"></script>
+  </head>
+  <body class="menu">
+    <div id="app">
+      <div id="stage">
+        <canvas id="game" width="800" height="450" tabindex="0"></canvas>
+        <div id="hint-panel" hidden>
+          <ol id="hint-list"></ol>
+          <div class="hint-buttons">
+            <button id="hint-more" class="tool" type="button">つぎのヒント</button>
+            <button id="hint-close" class="tool" type="button">とじる</button>
+          </div>
+        </div>
+        <button id="start" type="button">クリックで はじめる</button>
+        <div id="cleared" hidden>
+          <span class="seal">済</span>
+          <span class="cleared-text">荷物を 運び終えた</span>
+          <span id="cleared-star"></span>
+          <button id="next" class="tool" type="button">つぎの部屋へ</button>
+        </div>
+      </div>
+      <div id="splitter" title="ドラッグで、ゲームと文の高さを変える（ダブルクリックで元に戻す）"></div>
+      <div id="editor-pane">
+        <div id="tabs">
+          <div class="tab" id="tab"><span id="file-name"></span><span class="dot" title="書き換えている"></span></div>
+          <div class="spacer"></div>
+          <button id="open-tutorial" class="tool" type="button" title="遊び方と、文の決まりを見る">あそびかた</button>
+          <button id="open-book" class="tool" type="button" title="をこと の教科書を読む">教科書</button>
+          <button id="open-words" class="tool" type="button" title="この部屋で、からくり人形が分かる言葉の一覧">人形の言葉</button>
+          <button id="open-lesson" class="tool" type="button" title="この部屋の新しい言葉を、お手本の動きで見る">お手本</button>
+          <button id="hint" class="tool" type="button" title="押すたびに、ヒントが1つずつ増える">ヒント</button>
+          <button id="open-settings" class="tool" type="button" title="音の大きさやテーマを変える">せってい</button>
+          <button id="menu" class="tool" type="button" title="タイトルと部屋選びに戻る">メニュー</button>
+          <button id="reset" class="tool" type="button" title="この部屋の文を、はじめの形に戻す">もとに戻す</button>
+        </div>
+        <div id="code"></div>
+        <ul id="problems" hidden></ul>
+        <div id="status">
+          <span id="status-problems">問題なし</span>
+          <span id="status-stage"></span>
+          <span id="status-star"></span>
+          <span>✎ の付いた金の線の行を書き換えられる</span>
+          <span>Esc でゲームにもどる</span>
+          <span class="spacer"></span>
+          <span class="brand">からこと</span>
+        </div>
+      </div>
+    </div>
+    <div id="tutorial" hidden>
+      <div class="tutorial-card">
+        <section class="page">
+          <h2>からこと へ ようこそ</h2>
+          <p>江戸の町の米蔵。人には重い米俵を、<b>からくり人形</b>に運ばせるゲームです。</p>
+          <p>人形は、キーでは動きません。画面の下にある文の<b>とおりにだけ</b>動きます。文は「<b>をこと</b>」という、日本語で書くプログラミング言語で書かれています。</p>
+          <p>人形に文を書き込んで、部屋の米俵を全部拾いましょう。</p>
+        </section>
+        <section class="page">
+          <h2>動き方</h2>
+          <ul>
+            <li>人形は、書き込んだ文を<b>上から順に、1マスずつ</b>動かします。</li>
+            <li>画面の左上の「手順」で、今が何手目かがわかります。</li>
+            <li>壁にぶつかると、そこで止まります。</li>
+          </ul>
+          <p>下の文を書き直して手を止めると、少したってから、人形がはじめの場所から動き直します。</p>
+        </section>
+        <section class="page">
+          <h2>教科書と人形の言葉</h2>
+          <p>上の帯の「<b>あそびかた</b>」の横に、ボタンが2つあります。</p>
+          <ul>
+            <li>「<b>人形の言葉</b>」：この部屋で、からくり人形が分かる言葉の一覧です。<code class="inline">人形 が 歩く。</code> のような、人形に覚えさせてある言葉が並んでいます。</li>
+            <li>「<b>教科書</b>」：をこと という言語そのものの教科書です。繰り返しや「なら」など、どの部屋でも使える書き方が載っています。</li>
+          </ul>
+          <p>人形の言葉は、をこと で作られた言葉です。どうやって作るのかは、教科書の5章（関数）でわかります。タイトル画面の「せってい」の下からも開けます。</p>
+        </section>
+        <section class="page">
+          <h2>書き直せる行</h2>
+          <ul>
+            <li>左に <span class="pen">✎</span> の印があって、<span class="pen">金色の線</span>がついた行だけ、書き直せます。</li>
+            <li>それ以外の行は、読めますが、書き直せません。</li>
+            <li>「<span class="lock">12行</span>」のような札は、行をまとめてたたんだものです。クリックすると開きます。</li>
+            <li>答えは1つではありません。米俵を全部拾えれば、どんな書き方でもかまいません。</li>
+          </ul>
+        </section>
+        <section class="page">
+          <h2>文の書き方</h2>
+          <pre class="example"><span class="nk-subject">人形 が</span> <span class="nk-action">歩く</span>。</pre>
+          <p>これは「人形が、前へ1マス歩く」という意味です。<b>が</b> の前に書いた「人形」が、歩く人（主語）です。をこと では、このように<b>助詞で言葉の役割が決まり</b>、役割ごとに色が付きます。</p>
+          <ul>
+            <li>言葉と言葉の間には、<b>空白</b>を入れます。</li>
+            <li>文の最後には「<b>。</b>」をつけます。</li>
+            <li>まずは<b>行を増やしてみる</b>のがおすすめです。「人形 が 歩く。」を2行にすると、2マス歩きます。</li>
+          </ul>
+        </section>
+        <section class="page">
+          <h2>こまったときは</h2>
+          <ul>
+            <li>「<b>ヒント</b>」：押すたびに、ヒントが1つずつ出ます。3つ目は答えの例です。</li>
+            <li>書きまちがえると、下に<b>どこがおかしいか</b>が出ます。そのあいだも、ゲームは前のまま動きます。出た文をクリックすると、まちがえた行に移ります。</li>
+            <li>「<b>もとに戻す</b>」：書き直した文を、すべて元にもどします。</li>
+            <li>この説明は、上の「<b>あそびかた</b>」で、いつでも見られます。</li>
+          </ul>
+        </section>
+        <footer>
+          <span id="tutorial-page"></span>
+          <span class="spacer"></span>
+          <button id="tutorial-back" class="tool" type="button">もどる</button>
+          <button id="tutorial-next" class="tool" type="button">つぎへ</button>
+        </footer>
+      </div>
+    </div>
+    <div id="book" class="layer" hidden>
+      <div class="sheet book-sheet">
+        <header>
+          <span class="title">教科書</span>
+          <span class="sub">をこと 入門</span>
+          <span class="spacer"></span>
+          <button id="close-book" class="tool" type="button">とじる</button>
+        </header>
+        <div class="book-main">
+          <nav id="book-toc"></nav>
+          <article id="book-body"></article>
+        </div>
+      </div>
+    </div>
+    <div id="lesson" class="layer" hidden>
+      <div class="sheet lesson-sheet">
+        <header>
+          <span class="title">新しい言葉</span>
+          <span class="sub">本番の前に、お手本の動きを見てみよう</span>
+        </header>
+        <div class="lesson-main">
+          <h3 id="lesson-title"></h3>
+          <!-- 左は2ページ（説明 → お手本の書き込み）。右の画面は、どちらのページでもずっと動いている。 -->
+          <div class="lesson-text">
+            <div class="lesson-page" data-page="1">
+              <div class="lesson-code-label">説明</div>
+              <div id="lesson-explain"></div>
+            </div>
+            <div class="lesson-page" data-page="2" hidden>
+              <div class="lesson-code-label">お手本の書き込み</div>
+              <div id="lesson-code"></div>
+            </div>
+          </div>
+          <canvas id="lesson-stage"></canvas>
+        </div>
+        <footer>
+          <span id="lesson-page-no" class="lesson-page-no">1 / 2</span>
+          <span id="lesson-note"></span>
+          <span class="spacer"></span>
+          <button id="lesson-prev" class="tool" type="button">◂ 説明</button>
+          <button id="lesson-next" class="tool" type="button">書き込みを見る ▸</button>
+          <button id="lesson-again" class="tool" type="button">もう一度</button>
+          <button id="lesson-start" class="tool primary" type="button">本番へ</button>
+        </footer>
+      </div>
+    </div>
+    <div id="words" class="layer" hidden>
+      <div class="sheet words-sheet">
+        <header>
+          <span class="title" id="words-title">人形の言葉</span>
+          <span class="spacer"></span>
+          <button id="close-words" class="tool" type="button">とじる</button>
+        </header>
+        <p class="lead">からくり人形に覚えさせてある言葉です。をこと にもとからある言葉ではなく、部屋の文の中で作られています（たたんである行を開くと、作り方が読めます）。</p>
+        <ul id="words-list"></ul>
+        <footer>
+          <span>言葉の作り方は、教科書の5章（関数）で。</span>
+          <span class="spacer"></span>
+          <button id="words-to-book" class="tool" type="button">5章を読む</button>
+        </footer>
+      </div>
+    </div>
+    <div id="settings" hidden>
+      <div class="dialog">
+        <header>
+          <span class="title">せってい</span>
+          <span class="spacer"></span>
+          <span id="save-note"></span>
+          <button id="save-now" class="tool" type="button" title="今の進みと、書き換えた文と、設定を残す（ふだんも自動で残している）">セーブ</button>
+          <button id="unlock-all" class="tool" type="button" title="前の部屋をクリアしていなくても、どの部屋でも遊べるようにする">全部ひらく</button>
+          <button id="erase-save" class="tool" type="button" title="残した進み・書き換えた文・設定を、全部消してはじめに戻す">セーブを消す</button>
+          <button id="close-settings" class="tool" type="button">もどる</button>
+        </header>
+        <div id="settings-code"></div>
+        <ul id="settings-problems" hidden></ul>
+      </div>
+    </div>
+  </body>
+</html>
