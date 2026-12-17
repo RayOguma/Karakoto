@@ -75,7 +75,8 @@
       /* 窓が縦長ぎみでも、ゲームの横幅が 800 より狭くならないよう、高さを「窓の幅 × 450 / 800」までにする。 */
       #game {
         display: block;
-        height: 55vh;
+        flex: 0 0 auto;
+        height: var(--game-height, 55vh);
         max-height: calc(100vw * 450 / 800);
       }
       /* メニュー（タイトルと部屋選び）のときは、ゲームを窓いっぱいにして、エディタを隠す。 */
@@ -86,8 +87,21 @@
       body.menu #game {
         height: 100vh;
       }
-      body.menu #editor-pane {
+      body.menu #editor-pane,
+      body.menu #splitter,
+      body.menu #hint-panel {
         display: none;
+      }
+      /* ゲームと文の仕切り。ドラッグで高さを変える（main.ts）。 */
+      #splitter {
+        flex: 0 0 auto;
+        height: 6px;
+        cursor: row-resize;
+        background: var(--ui-border-strong);
+      }
+      #splitter:hover,
+      #splitter.dragging {
+        background: var(--ui-highlight);
       }
       #game:focus {
         outline: none;
@@ -185,7 +199,6 @@
         display: flex;
         flex-direction: column;
         background: var(--ui-panel);
-        border-top: 1px solid var(--ui-border-strong);
       }
       /* タブの並び。今の部屋のファイルが1つ。右に操作のボタン。 */
       #tabs {
@@ -250,15 +263,18 @@
         min-height: 0;
         overflow: hidden;
       }
-      /* ヒント（押すたびに1つずつ増える）。 */
+      /* ヒント（押すたびに1つずつ増える）。人形の画面の右の余白に、縦に並べて出す（エディタを狭くしないため）。 */
       #hint-panel {
-        flex: 0 0 auto;
+        flex: 1 1 0;
+        min-width: 240px;
+        max-width: 440px;
+        align-self: stretch;
         display: flex;
-        align-items: flex-start;
-        gap: 12px;
-        padding: 10px 12px 10px 18px;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 12px 12px 16px;
+        overflow: auto;
         background: var(--ui-panel-2);
-        border-bottom: 1px solid var(--ui-border);
         border-left: 2px solid var(--ui-highlight);
       }
       #hint-panel[hidden],
@@ -266,7 +282,6 @@
         display: none;
       }
       #hint-list {
-        flex: 1;
         margin: 0;
         padding-left: 4.2em;
         line-height: 1.8;
@@ -281,6 +296,7 @@
       }
       .hint-buttons {
         display: flex;
+        flex-wrap: wrap;
         gap: 6px;
       }
       .hint-buttons .tool {
@@ -934,6 +950,13 @@
     <div id="app">
       <div id="stage">
         <canvas id="game" width="800" height="450" tabindex="0"></canvas>
+        <div id="hint-panel" hidden>
+          <ol id="hint-list"></ol>
+          <div class="hint-buttons">
+            <button id="hint-more" class="tool" type="button">つぎのヒント</button>
+            <button id="hint-close" class="tool" type="button">とじる</button>
+          </div>
+        </div>
         <button id="start" type="button">クリックで はじめる</button>
         <div id="cleared" hidden>
           <span class="seal">済</span>
@@ -942,6 +965,7 @@
           <button id="next" class="tool" type="button">つぎの部屋へ</button>
         </div>
       </div>
+      <div id="splitter" title="ドラッグで、ゲームと文の高さを変える（ダブルクリックで元に戻す）"></div>
       <div id="editor-pane">
         <div id="tabs">
           <div class="tab" id="tab"><span id="file-name"></span><span class="dot" title="書き換えている"></span></div>
@@ -954,13 +978,6 @@
           <button id="open-settings" class="tool" type="button" title="音の大きさやテーマを変える">せってい</button>
           <button id="menu" class="tool" type="button" title="タイトルと部屋選びに戻る">メニュー</button>
           <button id="reset" class="tool" type="button" title="この部屋の文を、はじめの形に戻す">もとに戻す</button>
-        </div>
-        <div id="hint-panel" hidden>
-          <ol id="hint-list"></ol>
-          <div class="hint-buttons">
-            <button id="hint-more" class="tool" type="button">つぎのヒント</button>
-            <button id="hint-close" class="tool" type="button">とじる</button>
-          </div>
         </div>
         <div id="code"></div>
         <ul id="problems" hidden></ul>

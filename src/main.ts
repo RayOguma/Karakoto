@@ -245,7 +245,9 @@ function fitScreen(state: GameState) {
   const box = canvas.parentElement!.getBoundingClientRect();
   const shownHeight = canvas.getBoundingClientRect().height || box.height;
   const height = state.screen.height;
-  const width = Math.max(1, Math.min(Math.round((height * box.width) / shownHeight), state.world.width));
+  // ヒントが出ているときは、右にヒントの欄（いちばん狭くて 240）を空けておく。
+  const hintRoom = document.querySelector<HTMLElement>("#hint-panel")?.hidden === false ? 240 : 0;
+  const width = Math.max(1, Math.min(Math.round((height * Math.max(1, box.width - hintRoom)) / shownHeight), state.world.width));
   if (state.screen.width !== width) {
     state.screen = { width, height };
   }
@@ -892,6 +894,44 @@ for (const bar of document.querySelectorAll("#tabs, #hint-panel, #cleared")) {
     }
   });
 }
+// ---- ゲームと文の仕切り ----
+// 仕切りをドラッグして、ゲームの高さ（＝文を書くところの高さ）を変える。決めた高さは、このブラウザに残す。
+// ダブルクリックで、はじめの高さ（窓の高さの 55%）に戻す。
+
+const GAME_HEIGHT_KEY = "karakoto:ゲームの高さ";
+const splitter = document.querySelector<HTMLElement>("#splitter")!;
+
+function setGameHeight(pixels: number | null) {
+  if (pixels === null) {
+    document.body.style.removeProperty("--game-height");
+    storage?.removeItem(GAME_HEIGHT_KEY);
+    return;
+  }
+  // ゲームは 160 より低くせず、文を書くところには 200 を残す。
+  const clamped = Math.round(Math.max(160, Math.min(pixels, window.innerHeight - 200)));
+  document.body.style.setProperty("--game-height", `${clamped}px`);
+  storage?.setItem(GAME_HEIGHT_KEY, String(clamped));
+}
+
+const savedGameHeight = Number(storage?.getItem(GAME_HEIGHT_KEY));
+if (savedGameHeight > 0) {
+  setGameHeight(savedGameHeight);
+}
+splitter.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  splitter.setPointerCapture(event.pointerId);
+  splitter.classList.add("dragging");
+});
+splitter.addEventListener("pointermove", (event) => {
+  if (splitter.hasPointerCapture(event.pointerId)) {
+    setGameHeight(event.clientY - canvas.getBoundingClientRect().top);
+  }
+});
+for (const type of ["pointerup", "pointercancel"] as const) {
+  splitter.addEventListener(type, () => splitter.classList.remove("dragging"));
+}
+splitter.addEventListener("dblclick", () => setGameHeight(null));
+
 // ゲームの画面をクリックしたら、文から離れてゲームを操作する。
 canvas.addEventListener("pointerdown", () => {
   (document.activeElement as HTMLElement | null)?.blur();
